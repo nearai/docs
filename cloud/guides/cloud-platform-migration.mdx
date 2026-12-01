@@ -1,0 +1,92 @@
+---
+title: "Move account and billing calls to cloud-platform"
+sidebarTitle: "Cloud Platform migration"
+description: "Account, API key, organization and billing management endpoints move to a new host. Inference stays where it is."
+icon: "arrow-right-arrow-left"
+---
+
+Account and billing management endpoints move from `https://cloud-api.near.ai` to `https://cloud-platform.near.ai`. The paths stay the same. Inference endpoints (chat completions, responses, models, images, audio, and the like) stay on `https://cloud-api.near.ai`.
+
+## Endpoints by group
+
+### Stay on cloud-api
+
+No action needed.
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /v1/organizations/{org_id}/usage/balance` | Forwarded |
+| `POST /v1/billing/costs` | Forwarded |
+
+### Read endpoints, removed from cloud-api on 2026-12-04
+
+| Endpoint |
+| --- |
+| `GET /v1/organizations/{org_id}/usage/metrics` |
+| `GET /v1/organizations/{org_id}/usage/history` |
+| `GET /v1/organizations/{org_id}/usage/timeseries` |
+| `GET /v1/organizations/{org_id}/usage/by-model` |
+| `GET /v1/workspaces/{workspace_id}/api-keys` |
+| `GET /v1/workspaces/{workspace_id}/api-keys/{key_id}/usage/history` |
+| `GET /v1/organizations/{org_id}/credit/transfer/capacity` |
+| `GET /v1/organizations/{org_id}/credit/transfers` |
+| `GET /v1/organizations` |
+| `GET /v1/organizations/{org_id}/workspaces` |
+| `GET /v1/services` |
+| `GET /v1/services/{service_name}` |
+
+### Write and sign-in endpoints, removed from cloud-api on 2026-12-07
+
+| Endpoint |
+| --- |
+| `POST /v1/users/me/access-tokens` |
+| `GET /v1/auth/login`, `/v1/auth/github`, `/v1/auth/google`, `/v1/auth/callback` |
+| `POST /v1/auth/near` |
+| `POST`, `PATCH`, `DELETE` on workspace API keys, and `PATCH` on `.../spend-limit` |
+| `POST /v1/organizations/{org_id}/credit/transfer` |
+| `POST /v1/organizations` |
+| `POST /v1/organizations/{org_id}/workspaces` |
+
+### Files
+
+The `/v1/files` endpoints are retired and will be removed on 2026-12-04. There is no replacement.
+
+After removal, cloud-api answers the moved endpoints with HTTP `410 Gone`, and the files endpoints with `404`.
+
+## Before and after
+
+Read: list your organizations.
+
+```bash
+# Before
+curl https://cloud-api.near.ai/v1/organizations \
+  -H "Authorization: Bearer $NEAR_AI_API_KEY"
+
+# After
+curl https://cloud-platform.near.ai/v1/organizations \
+  -H "Authorization: Bearer $NEAR_AI_API_KEY"
+```
+
+Write: create a workspace.
+
+```bash
+# Before
+curl -X POST https://cloud-api.near.ai/v1/organizations/$ORG_ID/workspaces \
+  -H "Authorization: Bearer $NEAR_AI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-workspace"}'
+
+# After
+curl -X POST https://cloud-platform.near.ai/v1/organizations/$ORG_ID/workspaces \
+  -H "Authorization: Bearer $NEAR_AI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-workspace"}'
+```
+
+## Tokens
+
+<Warning>
+Access tokens issued by cloud-api are not accepted by cloud-platform. Get a new one by signing in (or refreshing) against cloud-platform.
+</Warning>
+
+API keys (`sk-`) work on both hosts.
