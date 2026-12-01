@@ -65,6 +65,8 @@ After fetching the signature, use `signature_kind` to select the matching prefli
 - For `provider_tee`, require the signing address and algorithm to match the model signer selected before inference. Multiple verified reports can share that signer. The SDK returns all of them for the verified receipt.
 - For `gateway`, require them to match the verified gateway report.
 
+Several verified NEAR model reports can share one `signing_address` while differing in `instance_id`, MRCONFIGID, or RTMR3. That pattern appeared on **2026-12-01** for `deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated` (two rows, one address). Do not reject a `provider_tee` signature only because your client finds more than one verified report for the same signer. Reject it when the signer or algorithm does not match the identity you pinned before inference, or when a required report failed verification. See [Multiple candidates and one signing address](/cloud/verification/cloud-api/model-attestations#multiple-candidates-and-one-signing-address).
+
 Require a match with evidence verified before the completion. If the signature's signer or algorithm differs, reject the response under this flow.
 
 `ecdsa` identities are Ethereum-style signing addresses. `ed25519` identities are Ed25519 public-key bytes encoded as hexadecimal. Always compare the identity together with `signing_algo`.

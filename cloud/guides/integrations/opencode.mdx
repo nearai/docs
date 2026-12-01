@@ -196,6 +196,7 @@ opencode run "Reply with only: near-ai-ok"
 | OpenCode reports an unknown provider or model | The provider key must be `nearai`, and `model` must be `nearai/<model-id>` — including the slash inside the model ID, as in `nearai/z-ai/glm-5.3-flash`. |
 | The model replies but never calls tools | The manual model entry is missing `tool_call: true`. Catalog entries set this; hand-written ones default to off. |
 | Replies are empty or truncated mid-thought | A reasoning model hit the output limit. Raise `limit.output` in the model entry to match `max_output_length` from `/v1/models`. |
+| `provider_tee` verification fails for DeepSeek but passes for Qwen | NEAR AI Cloud can return several verified `model_attestations[]` rows that share one signing address (DeepSeek had two rows on 2026-12-01). Clients that require exactly one report per signer will reject valid signatures. Verify every row before inference and accept any verified report that matches the pinned signer. See [Multiple candidates and one signing address](/cloud/verification/cloud-api/model-attestations#multiple-candidates-and-one-signing-address). |
 
 ## Related guides
 

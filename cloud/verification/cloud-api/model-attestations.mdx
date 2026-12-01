@@ -62,6 +62,35 @@ Perform these checks on every returned candidate before sending a completion:
 5. When GPU evidence is present, follow [GPU evidence verification](/cloud/verification/reference/quote-nonce-signer#verify-gpu-evidence-when-present).
 6. Apply your own allowlist and provenance policy to the verified measurements.
 
+## Multiple candidates and one signing address
+
+The gateway can return more than one entry in `model_attestations[]` for a single model ID. That is expected when several attested instances can serve the same model during load balancing or rotation. Each row is a separate candidate: verify every row and keep every result that passes your policy.
+
+On **2026-12-01**, keyless `GET /v1/attestation/report` with `provider=near` and `x-no-aliasing: true` returned:
+
+| Model ID | Rows | Signing addresses | Notes |
+| --- | ---: | --- | --- |
+| `Qwen/Qwen3.8-27B-abliterated` | 1 | One `ecdsa` address | Single candidate. |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated` | 2 | Both rows shared one `ecdsa` address | Different `instance_id` values and different measured configuration (`app_compose` / MRCONFIGID). |
+
+The same day, `nearai-cloud-verifier` `main` at `94554726fd548676842b7ea603a8173a60c31341` (`python py/model_verifier.py --model <MODEL_ID>`, no API key) printed `Verification successful! Status: UpToDate`, `Intel TDX quote verified: True`, and `NVIDIA attestation verdict: True` for **every** candidate on both DeepSeek rows and on Qwen.
+
+```bash
+NONCE="$(openssl rand -hex 32)"
+
+curl --fail-with-body -G 'https://cloud-api.near.ai/v1/attestation/report' \
+  --data-urlencode 'model=deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated' \
+  --data-urlencode 'provider=near' \
+  --data-urlencode "nonce=${NONCE}" \
+  --data-urlencode 'signing_algo=ecdsa' \
+  -H 'Accept: application/json' \
+  -H 'x-no-aliasing: true' | jq '.model_attestations | length'
+```
+
+For a `provider_tee` [response signature](/cloud/verification/cloud-api/response-signatures), match the recovered signer to the model signing identity you verified **before** inference. **Several verified reports may list the same `signing_address` and `signing_algo` with different deployment measurements.** That is not a verification failure by itself. Retain every candidate you verified for that identity; see [load balancing and rotations](/cloud/verification/reference/verification-policy#load-balancing-and-rotations).
+
+Integrations that treat “exactly one attestation report for this signing key” as a hard requirement will flag otherwise-valid `provider_tee` responses on models that publish multiple rows (for example DeepSeek on NEAR AI Cloud). Align strict-client checks with the multi-row preflight flow above instead of rejecting the signature when more than one verified report shares the signer.
+
 ## Relationship to NEAR AI Cloud gateway TLS
 
 The browser or client connection is to `cloud-api.near.ai`. Verify its TLS endpoint binding against `gateway_attestation`. See [NEAR AI Cloud gateway TLS connection binding](/cloud/verification/cloud-api/tls).
