@@ -195,6 +195,8 @@ Generate a fresh Ed25519 key pair for this request. Its public key is sent in `X
 ```javascript
 import { ed25519 } from '@noble/curves/ed25519.js';
 
+// Only the public key is needed after derivation: v4 decrypts responses
+// symmetrically using the request ECDH shared secret from Step 3.
 const privateKeyBytes = randomBytes(32);
 const publicKeyBytes = ed25519.getPublicKey(privateKeyBytes);
 const clientPublicKeyHex = Buffer.from(publicKeyBytes).toString('hex');
