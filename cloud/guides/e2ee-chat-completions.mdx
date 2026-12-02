@@ -195,12 +195,9 @@ Generate a fresh Ed25519 key pair for this request. Its public key is sent in `X
 ```javascript
 import { ed25519 } from '@noble/curves/ed25519.js';
 
-// Generate fresh Ed25519 key pair for this request
 const privateKeyBytes = randomBytes(32);
 const publicKeyBytes = ed25519.getPublicKey(privateKeyBytes);
 const clientPublicKeyHex = Buffer.from(publicKeyBytes).toString('hex');
-
-console.log('Client public key:', clientPublicKeyHex);
 ```
 
 ---
@@ -347,7 +344,7 @@ const outerEnvelope = JSON.parse(wireResponseText);
 
 ### Step 5: Decrypt the Response
 
-For a non-streaming response (`stream: false`), verify that the outer envelope contains only allowed metadata keys (`id`, `object`, `created`, `model`, `service_tier`, `usage`) plus `encrypted_response` (rejecting `encrypted_choice`, plaintext payload keys, `error`, or any unknown outer field), decode `encrypted_response` with strict hex validation, derive the symmetric response key from `sharedSecret` and the blob's leading 16-byte `response_salt`, authenticate with `frameKind = 0x01`, `chunkSeq = 0`, `isFinal = true`, validate the exact canonical Padme length, zero padding, and fatal UTF-8 decoding, verify outer `id === inner.id` when outer `id` is present, and return **exclusively** the decrypted inner JSON object. Verify the TEE receipt for `completion.id` against `outerRequestBody` and `wireResponseText` before acting on the decrypted output.
+For a non-streaming response (`stream: false`), validate that the outer envelope contains only allowed metadata keys (`id`, `object`, `created`, `model`, `service_tier`, `usage`) plus `encrypted_response` (rejecting plaintext payload keys, `error`, or any unknown outer field). Decode `encrypted_response` with strict hex validation, derive the symmetric response key from `sharedSecret` and the blob's leading 16-byte `response_salt`, authenticate with `frameKind = 0x01`, `chunkSeq = 0`, `isFinal = true`, validate canonical Padme padding and fatal UTF-8 decoding, verify `outerEnvelope.id === inner.id` when `outerEnvelope.id` is present, and return **exclusively** the decrypted inner JSON object. Verify the TEE receipt for `completion.id` against `outerRequestBody` and `wireResponseText` before acting on the decrypted output.
 
 ```javascript
 const ALLOWED_OUTER_KEYS = new Set([
@@ -460,41 +457,23 @@ For streaming SSE responses (`stream: true`), each `encrypted_event` uses `frame
 
 ---
 
-## Tool Calling, Server-Side Tools, and Non-Chat Endpoints
+## Supported Endpoints & Tool Calling
 
-Because v4 encrypts the entire inner JSON request body, tool definitions (`tools`), `tool_choice`, tool call names and arguments, `response_format`, system prompts, `logprobs`, and sampling parameters are all protected automatically without per-field labels or `X-Encrypt-All-Fields`.
+Because v4 encrypts the full inner JSON request body, tool definitions (`tools`), `tool_choice`, tool call names and arguments, `response_format`, system prompts, `logprobs`, and sampling parameters are protected automatically without per-field labels or `X-Encrypt-All-Fields`.
 
-- **Server-side web search**: `web_context_search` is supported under E2EE v4 on streaming chat requests (`stream: true` with absent `n` or exact integer `n: 1`) because the full `tools` array is authenticated inside `encrypted_request`. Note that derived search queries generated inside the model TEE are sent to the configured external search provider to fetch web results. `web_context_search` remains disabled under field-level E2EE (v1-v3).
-- **Non-chat endpoints**: `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations` all support E2EE v4 through the gateway (and `/v1/completions` is supported on direct proxy connections). Every non-streaming endpoint returns minimal outer metadata alongside a single `encrypted_response` ciphertext authenticated at `frame_kind = 0x01, chunk_seq = 0, is_final = 1`. Use `prepareE2eeV4Request` (JS), `prepare_e2ee_v4_request` (Python/Rust), or `PrepareE2EEV4Request` (Go) in the Inference SDK to encrypt requests and decrypt responses.
+- **Gateway endpoints**: `POST /v1/chat/completions` (JSON and SSE streaming), `POST /v1/embeddings`, `POST /v1/rerank` (results sorted descending by `relevance_score`, with `top_n` and `return_documents: false` applied inside the TEE before encryption), `POST /v1/score`, and `POST /v1/images/generations` (requires `response_format: "b64_json"`; image count is reported in plaintext `usage.images` while image bytes stay inside `encrypted_response`). Use `prepareE2eeV4Request` (JS), `prepare_e2ee_v4_request` (Python/Rust), or `PrepareE2EEV4Request` (Go) for non-chat endpoints.
+- **Direct proxy only**: `POST /v1/completions` (JSON and SSE streaming); the gateway rejects E2EE headers on `/v1/completions`.
+- **Server-side web search**: `web_context_search` is supported under E2EE v4 on streaming chat requests (`stream: true` with absent `n` or exact integer `n: 1`) because the full `tools` array is authenticated inside `encrypted_request`. Derived search queries generated inside the model TEE are sent to the configured external search provider. `web_context_search` remains disabled under legacy field-level E2EE (v1-v3).
+- **Unsupported under v4**: Multipart uploads (`/v1/images/edits`, `/v1/audio/transcriptions`), `/v1/responses`, and auto-redaction (`X-Auto-Redact` header or inner `auto_redact: true`) return `400 Bad Request`. Model aliases return `400 Bad Request` on `/v1/chat/completions` and `404 Not Found` on exact-name endpoints (`/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations`). Both the Gateway and the model endpoint must support E2EE protocol v4.
 
 ---
 
-## Important Notes
-
-### Supported Endpoints
-
-E2EE v4 is supported on five JSON endpoints through the NEAR AI Cloud Gateway:
-
-- `POST /v1/chat/completions` (JSON and SSE streaming)
-- `POST /v1/embeddings`
-- `POST /v1/rerank` (results are sorted descending by `relevance_score`, with `top_n` and `return_documents: false` applied inside the model TEE before encryption)
-- `POST /v1/score`
-- `POST /v1/images/generations` (requires `response_format: "b64_json"`; image count is reported in plaintext `usage.images` while image bytes stay inside `encrypted_response`)
-
-`POST /v1/completions` (JSON and SSE streaming) is supported for **direct proxy connections only**; the gateway rejects E2EE headers on `/v1/completions`.
-
-Multipart uploads (`/v1/images/edits`, `/v1/audio/transcriptions`), `/v1/responses`, and auto-redaction (header `X-Auto-Redact` or inner body `auto_redact: true`) are rejected with `400 Bad Request` under E2EE v4. Model aliases are rejected with `400 Bad Request` on `/v1/chat/completions` and `404 Not Found` on exact-name native endpoints (`/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations`). Both the Gateway and the model endpoint must support E2EE protocol v4.
-
-### Replay and Freshness
+## Replay, Freshness, and Verification
 
 - Requests must carry a `client_unix_secs` timestamp within `+/- 300 s` of proxy time.
-- Each proxy process atomically deduplicates `(canonical_reply_public_key, request_nonce_16)` for `660 s` (failing closed under capacity without evicting live entries) and rejects replays with HTTP `400` (`error.code = "e2ee_replay"`). Nonces are released automatically only on guaranteed pre-execution refusals (such as request validation errors, upstream connect refusals, or explicit pre-execution `429`/`503` backpressure before generation begins), never on ambiguous post-dispatch failures.
-- Cross-instance replay isolation across replicas sharing an attested key awaits per-instance ephemeral keys in a follow-up release.
-- Unsupported options (`return_token_ids`, `return_prompt_text`, or any non-null `prompt_logprobs`) are rejected with `400 Bad Request`.
-
-### Verification
-
-Before using a model public key for encryption, verify the attestation report and its fresh client nonce against hardware attestation. For a gateway response, verify every returned model-attestation candidate and choose a key only from reports accepted by your policy. See [Verification](/cloud/verification) for the Gateway verification flow.
+- Each proxy process atomically deduplicates `(canonical_reply_public_key, request_nonce_16)` for `660 s` (failing closed under capacity without evicting live entries) and rejects replays with HTTP `400` (`error.code = "e2ee_replay"`). Nonces are released only on guaranteed pre-execution refusals (validation errors, upstream connect refusals, or pre-execution `429`/`503` backpressure), never on ambiguous post-dispatch failures. Replay deduplication is enforced per proxy process.
+- Unsupported options (`return_token_ids`, `return_prompt_text`, or any non-null `prompt_logprobs`) return `400 Bad Request`.
+- Before encrypting to a model public key, verify the attestation report and its fresh client nonce against hardware attestation. For a gateway response, verify every returned model-attestation candidate and select a key only from reports accepted by your policy. See [Verification](/cloud/verification).
 
 ---
 
