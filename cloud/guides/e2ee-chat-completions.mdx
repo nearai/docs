@@ -551,7 +551,7 @@ const client = new InferenceClient({
 
 ## Legacy: Field-Level E2EE (v3)
 
-<Accordion title="E2EE v3 encrypts individual request and response fields with per-field AAD">
+<Accordion title="Field-level encryption in E2EE v3">
   E2EE protocol v3 (`X-Encryption-Version: 3`) remains supported and is the current default when `e2ee: true` is set without `e2eeVersion: 4`.
 
   Each encrypted request field uses a separate ephemeral key and nonce with AAD:
