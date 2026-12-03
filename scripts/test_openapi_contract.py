@@ -79,7 +79,10 @@ class OpenAPIContractTests(unittest.TestCase):
             tabs = {t["tab"]: t for t in docs["navigation"]["tabs"]}
             groups = [g["group"] for g in tabs["Cloud Platform API"]["groups"]]
             self.assertEqual(groups, ["Getting Started", "Authentication", "Workspaces", "Zeta"])
-            self.assertEqual(tabs["Cloud Platform API"]["openapi"], "api-reference/cloud-platform-openapi.json")
+            self.assertEqual(
+            tabs["Cloud Platform API"]["openapi"],
+            {"source": "api-reference/cloud-platform-openapi.json", "directory": "cloud-platform-reference"},
+        )
             self.assertNotIn("/v1/admin", (root / "docs.json").read_text())
             self.assertEqual(tabs["API Reference"], next(t for t in docs_before["navigation"]["tabs"] if t["tab"] == "API Reference"))
             self.assertEqual((root / "api-reference/openapi.json").read_bytes(), api_before)

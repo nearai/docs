@@ -38,6 +38,7 @@ EXCLUDED_PATHS = {"/v1/check_api_key", "/v1/systemone"}
 CLOUD_PLATFORM = "--cloud-platform" in sys.argv[1:]
 CP_SPEC = "api-reference/cloud-platform-openapi.json"
 CP_TAB = "Cloud Platform API"
+CP_DIR = "cloud-platform-reference"
 CP_INTRO = "api-reference/cloud-platform/introduction"
 CP_TAG_ORDER = [  # unlisted tags are appended alphabetically
     "Authentication", "Account", "Organizations", "Members", "Invitations",
@@ -49,8 +50,11 @@ if CLOUD_PLATFORM:
     cp_file = os.environ.get("CP_SPEC_FILE")
     if not cp_file:
         sys.exit("CP_SPEC_FILE must point to the cloud-platform public spec file")
-    with open(cp_file) as f:
-        spec = json.load(f)
+    try:
+        with open(cp_file) as f:
+            spec = json.load(f)
+    except (OSError, ValueError) as e:
+        sys.exit(f"cannot read CP_SPEC_FILE: {type(e).__name__}")
     SPEC, TAG_ORDER = CP_SPEC, CP_TAG_ORDER
     EXCLUDED_TAGS, EXCLUDED_OPERATIONS = set(), set()
     spec["servers"] = [{"url": "https://cloud-platform.near.ai", "description": "NEAR AI Cloud Platform"}]
@@ -119,7 +123,9 @@ if CLOUD_PLATFORM:
 else:
     tab = next(t for t in tabs if t["tab"] == "API Reference")
     intro = "api-reference/introduction"
-tab["openapi"] = SPEC
+# A separate `directory` keeps generated page URLs of this spec apart from the
+# main API Reference tab, which shares many method+path pairs and summaries.
+tab["openapi"] = {"source": SPEC, "directory": CP_DIR} if CLOUD_PLATFORM else SPEC
 tab["groups"] = [{"group": "Getting Started", "pages": [intro]}]
 tab["groups"] += [{"group": t, "pages": by_tag[t]} for t in order if t in by_tag]
 with open("docs.json", "w") as f:

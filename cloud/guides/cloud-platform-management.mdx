@@ -103,7 +103,7 @@ curl -X POST https://cloud-platform.near.ai/v1/auth/revoke \
   -H "Authorization: Bearer $NEAR_AI_API_KEY"
 ```
 
-`/v1/auth/revoke` revokes only the credential in the header and answers with its kind and id. To manage your signed-in sessions:
+Revoking `NEAR_AI_API_KEY` as above deletes that key, so only run it when you want the key gone. `/v1/auth/revoke` revokes only the credential in the header and answers with its kind and id. To manage your signed-in sessions:
 
 ```bash
 # List your refresh tokens (ids, creation and expiry times; never the token values)

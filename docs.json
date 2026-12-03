@@ -378,7 +378,10 @@
       {
         "tab": "Cloud Platform API",
         "icon": "cloud",
-        "openapi": "api-reference/cloud-platform-openapi.json",
+        "openapi": {
+          "source": "api-reference/cloud-platform-openapi.json",
+          "directory": "cloud-platform-reference"
+        },
         "groups": [
           {
             "group": "Getting Started",
