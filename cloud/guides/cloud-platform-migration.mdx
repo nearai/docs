@@ -5,18 +5,9 @@ description: "Account, API key, organization and billing management endpoints mo
 icon: "arrow-right-arrow-left"
 ---
 
-Account and billing management endpoints are moving from `https://cloud-api.near.ai` to `https://cloud-platform.near.ai`. The paths stay the same. Read endpoints will be removed from cloud-api on 2026-12-04 and write endpoints on 2026-12-07 (dates are UTC). Inference endpoints (chat completions, responses, models, images, audio, and the like) stay on `https://cloud-api.near.ai`.
+Account and billing management endpoints are moving from `https://cloud-api.near.ai` to `https://cloud-platform.near.ai`. The paths stay the same. Read endpoints will be removed from cloud-api on 2026-12-04; write endpoints, usage balance and billing costs on 2026-12-07 (dates are UTC). Inference endpoints (chat completions, responses, models, images, audio, and the like) stay on `https://cloud-api.near.ai`.
 
 ## Endpoints by group
-
-### Stay on cloud-api
-
-No action needed.
-
-| Endpoint | Notes |
-| --- | --- |
-| `GET /v1/organizations/{org_id}/usage/balance` | No change |
-| `POST /v1/billing/costs` | No change |
 
 ### Read endpoints, will be removed from cloud-api on 2026-12-04
 
@@ -27,7 +18,7 @@ No action needed.
 | `GET /v1/organizations/{org_id}/usage/timeseries` |
 | `GET /v1/organizations/{org_id}/usage/by-model` |
 | `GET /v1/workspaces/{workspace_id}/api-keys` |
-| `GET /v1/workspaces/{workspace_id}/api-keys/{key_id}/usage/history` |
+| `GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history` |
 | `GET /v1/organizations/{org_id}/credit/transfer/capacity` |
 | `GET /v1/organizations/{org_id}/credit/transfers` |
 | `GET /v1/organizations` |
@@ -49,6 +40,13 @@ No action needed.
 | `POST /v1/organizations/{org_id}/credit/transfer` |
 | `POST /v1/organizations` |
 | `POST /v1/organizations/{org_id}/workspaces` |
+
+### Usage balance and billing costs, will be removed from cloud-api on 2026-12-07
+
+| Endpoint |
+| --- |
+| `GET /v1/organizations/{org_id}/usage/balance` |
+| `POST /v1/billing/costs` |
 
 ### Files
 
@@ -92,4 +90,4 @@ curl -X POST https://cloud-platform.near.ai/v1/organizations/$ORG_ID/workspaces 
 Access tokens issued by cloud-api are not accepted by cloud-platform. Sign in again against cloud-platform to get a new one.
 </Warning>
 
-The moved endpoints take a signed-in user's access token (`$ACCESS_TOKEN` in the examples above), as they do on cloud-api today (the credit transfer endpoints also accept an organization credential on both hosts). API keys (`sk-`) are not accepted on them. `POST /v1/billing/costs` takes an API key and stays on cloud-api.
+The moved endpoints take a signed-in user's access token (`$ACCESS_TOKEN` in the examples above), as they do on cloud-api today (the credit transfer endpoints also accept an organization credential on both hosts). API keys (`sk-`) are not accepted on them, except on `POST /v1/billing/costs`, which takes an inference API key on both hosts.

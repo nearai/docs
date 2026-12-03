@@ -260,10 +260,10 @@ inference-id: 02958e3f-c812-57a3-b6e7-387dd0aba823
 
 Do not use the `x-request-id` response header: it is a transport correlation ID for support and debugging, matches no usage record, and `/v1/billing/costs` reports `costNanoUsd: 0` for it. The `inference-id` value is deterministic — UUIDv5 of the response body `id` in the DNS namespace — so it can also be recomputed later from stored responses (in Python: `uuid.uuid5(uuid.NAMESPACE_DNS, body_id)`).
 
-Query costs for up to 10,000 request IDs at a time:
+Query costs for up to 10,000 request IDs at a time. This endpoint is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` will be removed on 2026-12-07 (see the [Cloud Platform migration guide](/cloud/guides/cloud-platform-migration)):
 
 ```bash
-curl https://cloud-api.near.ai/v1/billing/costs \
+curl https://cloud-platform.near.ai/v1/billing/costs \
   -X POST \
   -H "Authorization: Bearer $NEAR_AI_API_KEY" \
   -H "Content-Type: application/json" \
