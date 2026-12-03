@@ -11,7 +11,7 @@ All examples use `https://cloud-platform.near.ai`. Ids such as `ORG_ID` are UUID
 
 ## Credentials
 
-Every call sends `Authorization: Bearer <credential>`. Which credential a call takes depends on the call:
+Calls that need a credential send `Authorization: Bearer <credential>`. Which credential a call takes depends on the call:
 
 | Credential | Looks like | Where it comes from | Used for |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ export ACCESS_TOKEN="eyJ..."
 export REFRESH_TOKEN="rt_..."
 ```
 
-You only do the browser step once. After that, refresh from the script.
+After the browser step, refresh from the script until the refresh token expires; then sign in again.
 
 ### NEAR wallet
 
@@ -244,7 +244,7 @@ curl -X POST https://cloud-platform.near.ai/v1/organizations/$ORG_ID/members/inv
   -d '{"invitations": [{"email": "teammate@example.com", "role": "member"}]}'
 ```
 
-The response has one entry per invitation in `results`, with `success`, `email_sent` and, if it failed, an `error`. If the invitee already has an account, they are added at once and the entry carries the new `member`.
+The response has one entry per invitation in `results`, with `success`, `email_sent` and, if it failed, an `error`.
 
 ```bash
 # List members
@@ -338,7 +338,7 @@ curl -X POST https://cloud-platform.near.ai/v1/billing/costs \
 }
 ```
 
-Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` is being removed. See the [migration guide](/cloud/guides/cloud-platform-migration).
+Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` will be removed on 2026-12-07, together with the usage balance endpoint. See the [migration guide](/cloud/guides/cloud-platform-migration).
 
 ### Reporting tokens
 
