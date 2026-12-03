@@ -31,6 +31,40 @@ def reachable_schemas(spec):
     return found
 
 
+def prune_components(spec):
+    """Drop schemas no remaining path reaches (directly or through other
+    components) and security schemes no operation or root requirement names.
+    Returns (removed schema names, removed security scheme names)."""
+    components = spec.get("components", {})
+    prefix = "#/components/"
+    found, pending = set(), [spec["paths"]]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith(prefix):
+                section, _, name = ref[len(prefix):].partition("/")
+                name = name.split("/")[0]
+                if (section, name) not in found:
+                    found.add((section, name))
+                    pending.append(components.get(section, {}).get(name, {}))
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    schemas = components.get("schemas", {})
+    removed_schemas = sorted(n for n in schemas if ("schemas", n) not in found)
+    for name in removed_schemas:
+        del schemas[name]
+    used = {name for requirement in spec.get("security", []) for name in requirement}
+    for _, _, operation in operations(spec):
+        used |= {name for requirement in operation.get("security", []) for name in requirement}
+    schemes = components.get("securitySchemes", {})
+    removed_schemes = sorted(n for n in schemes if n not in used)
+    for name in removed_schemes:
+        del schemes[name]
+    return removed_schemas, removed_schemes
+
+
 def used_tags(spec):
     return {tag for _, _, operation in operations(spec) for tag in operation.get("tags", ())}
 

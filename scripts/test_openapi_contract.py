@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from openapi_contract import validate_contract
+from openapi_contract import prune_components, validate_contract
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -116,6 +116,54 @@ class OpenAPIContractTests(unittest.TestCase):
             tag_names = {t["name"] for t in generated["tags"]}
             self.assertFalse({"Admin", "Gateway", "Decisions"} & tag_names)
             self.assertNotIn("/v1/admin", (root / "docs.json").read_text())
+
+    def dangling_refs(self, spec):
+        found, pending = set(), [spec]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, dict):
+                ref = node.get("$ref")
+                if isinstance(ref, str) and ref.startswith("#/"):
+                    target = spec
+                    for part in ref[2:].split("/"):
+                        target = target.get(part) if isinstance(target, dict) else None
+                    if target is None:
+                        found.add(ref)
+                pending.extend(node.values())
+            elif isinstance(node, list):
+                pending.extend(node)
+        return found
+
+    def test_published_spec_has_no_dangling_refs_or_internal_names(self):
+        self.assertEqual(self.dangling_refs(self.spec), set())
+        text = (ROOT / "api-reference/openapi.json").read_text()
+        for needle in ("/v1/admin", "/v1/internal", "admin_token", "adm_"):
+            self.assertNotIn(needle, text)
+
+    def test_published_spec_has_no_unreferenced_components(self):
+        spec = json.loads(json.dumps(self.spec))
+        removed_schemas, removed_schemes = prune_components(spec)
+        self.assertEqual((removed_schemas, removed_schemes), ([], []))
+
+    def test_sync_prunes_preexisting_unreachable_schemas_and_unused_schemes(self):
+        spec = json.loads(json.dumps(self.spec))
+        spec["components"]["schemas"]["Orphan"] = {"properties": {"x": {"$ref": "#/components/schemas/OrphanChild"}}}
+        spec["components"]["schemas"]["OrphanChild"] = {"type": "object"}
+        spec["components"]["securitySchemes"]["unused_token"] = {"type": "http", "scheme": "bearer"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.prepare_sync(root)
+            result = self.run_sync(spec, root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            generated = json.loads((root / "api-reference/openapi.json").read_text())
+            self.assertEqual(self.dangling_refs(generated), set())
+            self.assertNotIn("Orphan", generated["components"]["schemas"])
+            self.assertNotIn("OrphanChild", generated["components"]["schemas"])
+            self.assertNotIn("unused_token", generated["components"]["securitySchemes"])
+            self.assertEqual(
+                generated["components"]["schemas"].keys(), self.spec["components"]["schemas"].keys()
+            )
+            self.assertIn("api_key", generated["components"]["securitySchemes"])
 
     def test_public_operation_cannot_inherit_required_auth(self):
         self.spec["paths"]["/v1/users/contact-email/verify"]["post"].pop("security", None)
