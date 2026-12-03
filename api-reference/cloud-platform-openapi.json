@@ -2596,9 +2596,6 @@
   },
   "info": {
     "description": "Account, organization, workspace and billing routes of NEAR AI Cloud.",
-    "license": {
-      "name": ""
-    },
     "title": "NEAR AI Cloud Platform API",
     "version": "5"
   },
@@ -6868,62 +6865,6 @@
             "schema": {
               "format": "int64",
               "type": "integer"
-            }
-          },
-          {
-            "description": "Only entries on or after this day (`YYYY-MM-DD`, start of day UTC) or instant (ISO 8601).",
-            "in": "query",
-            "name": "start_date",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only entries on or before this day (`YYYY-MM-DD`, end of day UTC) or instant (ISO 8601).",
-            "in": "query",
-            "name": "end_date",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only entries at or after this instant (ISO 8601). Takes precedence over `start_date`.",
-            "in": "query",
-            "name": "start_time",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only entries before this instant (ISO 8601). Takes precedence over `end_date`.",
-            "in": "query",
-            "name": "end_time",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only entries of this workspace.",
-            "in": "query",
-            "name": "workspace_id",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only entries of this API key.",
-            "in": "query",
-            "name": "api_key_id",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           },
           {
