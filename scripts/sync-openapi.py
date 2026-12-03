@@ -8,7 +8,7 @@ path, which puts Admin first. Listing endpoints explicitly keeps a sensible orde
 """
 import json, os, sys, urllib.request
 from openapi_contract import (
-    HTTP_METHODS, normalize_contract, reachable_schemas, used_tags, validate_contract,
+    HTTP_METHODS, normalize_contract, prune_components, used_tags, validate_contract,
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -72,7 +72,6 @@ if stateless_request:
 if not CLOUD_PLATFORM:
     spec["servers"] = [{"url": "https://cloud-api.near.ai", "description": "NEAR AI Cloud"}]
 
-schemas_before = reachable_schemas(spec)
 tags_before = used_tags(spec)
 for path in list(spec["paths"]):
     if path in EXCLUDED_PATHS or path.startswith(EXCLUDED_PATH_PREFIXES):
@@ -89,14 +88,14 @@ for path, path_item in list(spec["paths"].items()):
     if not any(method in path_item for method in HTTP_METHODS):
         del spec["paths"][path]
 
-# Drop schemas and tags that only the excluded operations used.
-for name in schemas_before - reachable_schemas(spec):
-    spec["components"]["schemas"].pop(name, None)
+# Drop tags that only the excluded operations used.
 dropped_tags = tags_before - used_tags(spec)
 if "tags" in spec:
     spec["tags"] = [t for t in spec["tags"] if t.get("name") not in dropped_tags]
 
 normalize_contract(spec)
+# Keep only schemas reachable from remaining paths and security schemes in use.
+prune_components(spec)
 validate_contract(spec)
 
 with open(SPEC, "w") as f:
