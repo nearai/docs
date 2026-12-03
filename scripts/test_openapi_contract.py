@@ -37,20 +37,10 @@ class OpenAPIContractTests(unittest.TestCase):
         validate_contract(self.spec)
 
     def test_offline_sync_repairs_contract_and_is_idempotent(self):
-        aliases = ("/v1/audio/transcriptions", "/v1/rerank", "/v1/score", "/v1/systemone")
+        aliases = ("/v1/audio/transcriptions", "/v1/rerank", "/v1/score")
         for path in aliases:
             self.spec["paths"][path]["post"]["security"] = [{"ApiKeyAuth": []}]
         self.spec["paths"]["/v1/users/contact-email/verify"]["post"].pop("security", None)
-        admin_ids = {
-            "/v1/admin/models": ("list_models", "list_admin_models"),
-            "/v1/admin/organizations": ("list_organizations", "list_admin_organizations"),
-            "/v1/admin/organizations/{org_id}": ("get_organization", "get_admin_organization"),
-            "/v1/admin/organizations/{org_id}/members": (
-                "list_organization_members", "list_admin_organization_members"
-            ),
-        }
-        for path, (old_id, _) in admin_ids.items():
-            self.spec["paths"][path]["get"]["operationId"] = old_id
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.prepare_sync(root)
@@ -60,8 +50,6 @@ class OpenAPIContractTests(unittest.TestCase):
             for path in aliases:
                 self.assertEqual(generated["paths"][path]["post"]["security"], [{"api_key": []}])
             self.assertEqual(generated["paths"]["/v1/users/contact-email/verify"]["post"]["security"], [])
-            for path, (_, new_id) in admin_ids.items():
-                self.assertEqual(generated["paths"][path]["get"]["operationId"], new_id)
             self.assertEqual(generated["paths"]["/v1/organizations"]["get"]["operationId"], "list_organizations")
             before = {name: (root / name).read_bytes() for name in ("api-reference/openapi.json", "docs.json")}
             result = self.run_sync(generated, root)
@@ -73,7 +61,7 @@ class OpenAPIContractTests(unittest.TestCase):
         for failure in ("scheme", "operation_id"):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
                 spec = json.loads(json.dumps(self.spec))
-                operation = spec["paths"]["/v1/systemone"]["post"]
+                operation = spec["paths"]["/v1/rerank"]["post"]
                 if failure == "scheme":
                     operation["security"] = [{"unknown_auth": []}]
                 else:
@@ -86,6 +74,48 @@ class OpenAPIContractTests(unittest.TestCase):
                 self.assertIn("undefined security scheme" if failure == "scheme" else "Duplicate operationId", result.stderr)
                 for name, content in before.items():
                     self.assertEqual((root / name).read_bytes(), content)
+
+    def test_published_spec_has_no_admin_or_internal_operations(self):
+        for path in self.spec["paths"]:
+            self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
+        self.assertNotIn("/v1/check_api_key", self.spec["paths"])
+        self.assertNotIn("/v1/systemone", self.spec["paths"])
+        self.assertFalse({"Admin", "Gateway", "Decisions"} & {t["name"] for t in self.spec["tags"]})
+        docs = (ROOT / "docs.json").read_text()
+        for text in ("/v1/admin", "/v1/internal", "check_api_key", "systemone"):
+            self.assertNotIn(text, docs)
+
+    def test_sync_excludes_admin_and_internal_operations_and_prunes(self):
+        spec = json.loads(json.dumps(self.spec))
+        spec["tags"].append({"name": "Admin", "description": "x"})
+        spec["components"]["schemas"]["OnlyAdminSchema"] = {"type": "object"}
+        spec["components"]["schemas"]["SharedSchema"] = {"type": "object"}
+        def op(tag, schema):
+            return {"tags": [tag], "responses": {"200": {"description": "ok", "content": {
+                "application/json": {"schema": {"$ref": f"#/components/schemas/{schema}"}}}}}}
+        spec["paths"]["/v1/admin/widgets"] = {"get": op("Admin", "OnlyAdminSchema")}
+        spec["paths"]["/v1/admin/shared"] = {"get": op("Admin", "SharedSchema")}
+        spec["paths"]["/v1/internal/jobs"] = {"post": op("Admin", "SharedSchema")}
+        spec["paths"]["/v1/check_api_key"] = {"post": op("Gateway", "SharedSchema")}
+        spec["paths"]["/v1/systemone"] = {"post": op("Decisions", "SharedSchema")}
+        spec["paths"]["/v1/shared-public"] = {"get": op("Health", "SharedSchema")}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.prepare_sync(root)
+            result = self.run_sync(spec, root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            generated = json.loads((root / "api-reference/openapi.json").read_text())
+            for path in generated["paths"]:
+                self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
+            for path in ("/v1/check_api_key", "/v1/systemone"):
+                self.assertNotIn(path, generated["paths"])
+            self.assertIn("/v1/shared-public", generated["paths"])
+            schemas = generated["components"]["schemas"]
+            self.assertNotIn("OnlyAdminSchema", schemas)
+            self.assertIn("SharedSchema", schemas)
+            tag_names = {t["name"] for t in generated["tags"]}
+            self.assertFalse({"Admin", "Gateway", "Decisions"} & tag_names)
+            self.assertNotIn("/v1/admin", (root / "docs.json").read_text())
 
     def test_public_operation_cannot_inherit_required_auth(self):
         self.spec["paths"]["/v1/users/contact-email/verify"]["post"].pop("security", None)
