@@ -338,7 +338,7 @@ curl -X POST https://cloud-platform.near.ai/v1/billing/costs \
 }
 ```
 
-Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call is also available on `https://cloud-api.near.ai`.
+Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` is being removed. See the [migration guide](/cloud/guides/cloud-platform-migration).
 
 ### Reporting tokens
 
@@ -364,5 +364,5 @@ The `token` value is shown only in the create response. See the [Usage Reporting
 
 ## Next steps
 
-- The Cloud Platform tab of the API reference (coming soon) will list every request and response field.
+- The [Cloud Platform API reference](/api-reference/cloud-platform/introduction) lists every request and response field.
 - Moving existing scripts from cloud-api? See [Cloud Platform migration](/cloud/guides/cloud-platform-migration).

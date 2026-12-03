@@ -374,6 +374,128 @@
             ]
           }
         ]
+      },
+      {
+        "tab": "Cloud Platform API",
+        "icon": "cloud",
+        "openapi": "api-reference/cloud-platform-openapi.json",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "api-reference/cloud-platform/introduction"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "GET /v1/auth/callback",
+              "GET /v1/auth/github",
+              "GET /v1/auth/google",
+              "POST /v1/auth/logout",
+              "POST /v1/auth/near",
+              "POST /v1/auth/revoke",
+              "POST /v1/users/me/access-tokens"
+            ]
+          },
+          {
+            "group": "Account",
+            "pages": [
+              "GET /v1/users/me",
+              "PUT /v1/users/me/profile",
+              "GET /v1/users/me/refresh-tokens",
+              "DELETE /v1/users/me/refresh-tokens/{refresh_token_id}",
+              "GET /v1/users/me/status",
+              "DELETE /v1/users/me/tokens"
+            ]
+          },
+          {
+            "group": "Organizations",
+            "pages": [
+              "GET /v1/organizations",
+              "POST /v1/organizations",
+              "DELETE /v1/organizations/{org_id}",
+              "GET /v1/organizations/{org_id}",
+              "PUT /v1/organizations/{org_id}",
+              "GET /v1/organizations/{org_id}/settings",
+              "PATCH /v1/organizations/{org_id}/settings"
+            ]
+          },
+          {
+            "group": "Members",
+            "pages": [
+              "GET /v1/organizations/{org_id}/members",
+              "POST /v1/organizations/{org_id}/members/invite-by-email",
+              "DELETE /v1/organizations/{org_id}/members/{user_id}",
+              "PUT /v1/organizations/{org_id}/members/{user_id}"
+            ]
+          },
+          {
+            "group": "Invitations",
+            "pages": [
+              "GET /v1/invitations/{token}",
+              "POST /v1/invitations/{token}/accept",
+              "GET /v1/organizations/{org_id}/members/invitations",
+              "DELETE /v1/organizations/{org_id}/members/invitations/{invitation_id}",
+              "GET /v1/users/me/invitations",
+              "POST /v1/users/me/invitations/{invitation_id}/accept",
+              "POST /v1/users/me/invitations/{invitation_id}/decline"
+            ]
+          },
+          {
+            "group": "Workspaces",
+            "pages": [
+              "GET /v1/organizations/{org_id}/workspaces",
+              "POST /v1/organizations/{org_id}/workspaces",
+              "DELETE /v1/workspaces/{workspace_id}",
+              "GET /v1/workspaces/{workspace_id}",
+              "PUT /v1/workspaces/{workspace_id}"
+            ]
+          },
+          {
+            "group": "API keys",
+            "pages": [
+              "GET /v1/workspaces/{workspace_id}/api-keys",
+              "POST /v1/workspaces/{workspace_id}/api-keys",
+              "DELETE /v1/workspaces/{workspace_id}/api-keys/{key_id}",
+              "PATCH /v1/workspaces/{workspace_id}/api-keys/{key_id}",
+              "PATCH /v1/workspaces/{workspace_id}/api-keys/{key_id}/spend-limit"
+            ]
+          },
+          {
+            "group": "Usage",
+            "pages": [
+              "GET /v1/organizations/{org_id}/service-usage/history",
+              "GET /v1/organizations/{org_id}/usage/balance",
+              "GET /v1/organizations/{org_id}/usage/by-model",
+              "GET /v1/organizations/{org_id}/usage/history",
+              "GET /v1/organizations/{org_id}/usage/metrics",
+              "GET /v1/organizations/{org_id}/usage/timeseries",
+              "GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history"
+            ]
+          },
+          {
+            "group": "Billing",
+            "pages": [
+              "POST /v1/billing/costs"
+            ]
+          },
+          {
+            "group": "Reporting tokens",
+            "pages": [
+              "GET /v1/organizations/{org_id}/reporting-tokens",
+              "POST /v1/organizations/{org_id}/reporting-tokens",
+              "DELETE /v1/organizations/{org_id}/reporting-tokens/{token_id}"
+            ]
+          },
+          {
+            "group": "Services",
+            "pages": [
+              "GET /v1/services",
+              "GET /v1/services/{service_name}"
+            ]
+          }
+        ]
       }
     ]
   },

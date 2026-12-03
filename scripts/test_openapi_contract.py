@@ -34,7 +34,67 @@ class OpenAPIContractTests(unittest.TestCase):
             shutil.copyfile(ROOT / name, root / name)
 
     def test_published_contract(self):
-        validate_contract(self.spec)
+        for name in ("openapi.json", "cloud-platform-openapi.json"):
+            with self.subTest(spec=name):
+                validate_contract(json.loads((ROOT / "api-reference" / name).read_text()))
+
+    def test_cloud_platform_spec_has_no_admin_or_internal_operations(self):
+        spec = json.loads((ROOT / "api-reference/cloud-platform-openapi.json").read_text())
+        self.assertEqual(spec["servers"][0]["url"], "https://cloud-platform.near.ai")
+        for path in spec["paths"]:
+            self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
+
+    def test_cloud_platform_sync_with_fixture(self):
+        def op(tag):
+            return {"tags": [tag], "operationId": f"op_{tag}", "responses": {"200": {"description": "ok"}}}
+        fixture = {
+            "openapi": "3.1.0", "info": {"title": "t", "version": "1"},
+            "servers": [{"url": "https://elsewhere.invalid"}],
+            "paths": {
+                "/v1/workspaces": {"get": op("Workspaces")},
+                "/v1/auth/logout": {"post": op("Authentication")},
+                "/v1/zeta": {"get": op("Zeta")},
+                "/v1/admin/thing": {"get": op("Admin")},
+                "/v1/internal/job": {"post": op("Internal")},
+            },
+            "components": {"securitySchemes": {}},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.prepare_sync(root)
+            source = root / "cp.json"
+            source.write_text(json.dumps(fixture))
+            docs_before = json.loads((root / "docs.json").read_text())
+            api_before = (root / "api-reference/openapi.json").read_bytes()
+            env = {k: v for k, v in os.environ.items() if k != "OPENAPI_URL"}
+            result = subprocess.run(
+                [sys.executable, str(root / "scripts/sync-openapi.py"), "--cloud-platform"],
+                env={**env, "CP_SPEC_FILE": str(source)}, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            generated = json.loads((root / "api-reference/cloud-platform-openapi.json").read_text())
+            self.assertEqual(sorted(generated["paths"]), ["/v1/auth/logout", "/v1/workspaces", "/v1/zeta"])
+            self.assertEqual([s["url"] for s in generated["servers"]], ["https://cloud-platform.near.ai"])
+            docs = json.loads((root / "docs.json").read_text())
+            tabs = {t["tab"]: t for t in docs["navigation"]["tabs"]}
+            groups = [g["group"] for g in tabs["Cloud Platform API"]["groups"]]
+            self.assertEqual(groups, ["Getting Started", "Authentication", "Workspaces", "Zeta"])
+            self.assertEqual(tabs["Cloud Platform API"]["openapi"], "api-reference/cloud-platform-openapi.json")
+            self.assertNotIn("/v1/admin", (root / "docs.json").read_text())
+            self.assertEqual(tabs["API Reference"], next(t for t in docs_before["navigation"]["tabs"] if t["tab"] == "API Reference"))
+            self.assertEqual((root / "api-reference/openapi.json").read_bytes(), api_before)
+
+    def test_cloud_platform_mode_requires_local_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.prepare_sync(root)
+            env = {k: v for k, v in os.environ.items() if k != "CP_SPEC_FILE"}
+            result = subprocess.run(
+                [sys.executable, str(root / "scripts/sync-openapi.py"), "--cloud-platform"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("CP_SPEC_FILE", result.stderr)
 
     def test_offline_sync_repairs_contract_and_is_idempotent(self):
         aliases = ("/v1/audio/transcriptions", "/v1/rerank", "/v1/score")

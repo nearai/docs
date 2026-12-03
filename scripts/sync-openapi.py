@@ -6,7 +6,7 @@ Why this exists: the upstream spec has no `servers` entry (Mintlify's playground
 needs one), and Mintlify's auto-populated OpenAPI navigation orders groups by
 path, which puts Admin first. Listing endpoints explicitly keeps a sensible order.
 """
-import json, os, urllib.request
+import json, os, sys, urllib.request
 from openapi_contract import (
     HTTP_METHODS, normalize_contract, reachable_schemas, used_tags, validate_contract,
 )
@@ -33,12 +33,33 @@ EXCLUDED_OPERATIONS = {
 EXCLUDED_PATH_PREFIXES = ("/v1/admin/", "/v1/internal/")
 EXCLUDED_PATHS = {"/v1/check_api_key", "/v1/systemone"}
 
+# `--cloud-platform` mode: build the Cloud Platform API tab from the cloud-platform
+# public spec file, read from the local path in CP_SPEC_FILE (never fetched).
+CLOUD_PLATFORM = "--cloud-platform" in sys.argv[1:]
+CP_SPEC = "api-reference/cloud-platform-openapi.json"
+CP_TAB = "Cloud Platform API"
+CP_INTRO = "api-reference/cloud-platform/introduction"
+CP_TAG_ORDER = [  # unlisted tags are appended alphabetically
+    "Authentication", "Account", "Organizations", "Members", "Invitations",
+    "Workspaces", "API keys", "Usage", "Billing", "Reporting tokens", "Services",
+]
+
 os.chdir(ROOT)
-spec = json.load(urllib.request.urlopen(SRC))
-spec["info"]["description"] = (
-    "NEAR AI Cloud API for private AI model inference and organization administration."
-)
-stateless_request = spec.get("components", {}).get("schemas", {}).get(
+if CLOUD_PLATFORM:
+    cp_file = os.environ.get("CP_SPEC_FILE")
+    if not cp_file:
+        sys.exit("CP_SPEC_FILE must point to the cloud-platform public spec file")
+    with open(cp_file) as f:
+        spec = json.load(f)
+    SPEC, TAG_ORDER = CP_SPEC, CP_TAG_ORDER
+    EXCLUDED_TAGS, EXCLUDED_OPERATIONS = set(), set()
+    spec["servers"] = [{"url": "https://cloud-platform.near.ai", "description": "NEAR AI Cloud Platform"}]
+else:
+    spec = json.load(urllib.request.urlopen(SRC))
+    spec["info"]["description"] = (
+        "NEAR AI Cloud API for private AI model inference and organization administration."
+    )
+stateless_request = None if CLOUD_PLATFORM else spec.get("components", {}).get("schemas", {}).get(
     "StatelessCreateResponseRequestSchema"
 )
 if stateless_request:
@@ -48,7 +69,8 @@ if stateless_request:
     store["description"] = (
         "Must be `false` or `null` when supplied; omitted or `null` is normalized to `false`."
     )
-spec["servers"] = [{"url": "https://cloud-api.near.ai", "description": "NEAR AI Cloud"}]
+if not CLOUD_PLATFORM:
+    spec["servers"] = [{"url": "https://cloud-api.near.ai", "description": "NEAR AI Cloud"}]
 
 schemas_before = reachable_schemas(spec)
 tags_before = used_tags(spec)
@@ -88,9 +110,18 @@ for path, ops in spec["paths"].items():
 order = TAG_ORDER + sorted(t for t in by_tag if t not in TAG_ORDER)
 
 docs = json.load(open("docs.json"))
-tab = next(t for t in docs["navigation"]["tabs"] if t["tab"] == "API Reference")
+tabs = docs["navigation"]["tabs"]
+if CLOUD_PLATFORM:
+    tab = next((t for t in tabs if t["tab"] == CP_TAB), None)
+    if tab is None:
+        tab = {"tab": CP_TAB, "icon": "cloud"}
+        tabs.append(tab)
+    intro = CP_INTRO
+else:
+    tab = next(t for t in tabs if t["tab"] == "API Reference")
+    intro = "api-reference/introduction"
 tab["openapi"] = SPEC
-tab["groups"] = [{"group": "Getting Started", "pages": ["api-reference/introduction"]}]
+tab["groups"] = [{"group": "Getting Started", "pages": [intro]}]
 tab["groups"] += [{"group": t, "pages": by_tag[t]} for t in order if t in by_tag]
 with open("docs.json", "w") as f:
     json.dump(docs, f, indent=2, ensure_ascii=False); f.write("\n")
