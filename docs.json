@@ -154,7 +154,8 @@
               "cloud/guides/specialized-endpoints",
               "cloud/guides/e2ee-chat-completions",
               "cloud/guides/direct-to-gateway",
-              "cloud/guides/cloud-platform-migration"
+              "cloud/guides/cloud-platform-migration",
+              "cloud/guides/cloud-platform-management"
             ]
           }
         ]
