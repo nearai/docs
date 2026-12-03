@@ -2686,7 +2686,7 @@
                 }
               }
             },
-            "description": "The email address is already registered with a different sign-in provider."
+            "description": "The sign-in conflicts with an existing account."
           },
           "500": {
             "content": {
@@ -5770,7 +5770,14 @@
             "description": "A new access token and a new refresh token."
           },
           "401": {
-            "description": "The refresh token is missing, invalid, expired or already replaced."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The refresh token is missing, invalid, expired or already replaced. A token that was already replaced gets an error body; a missing or invalid one gets an empty body."
           },
           "500": {
             "content": {
