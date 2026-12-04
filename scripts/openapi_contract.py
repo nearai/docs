@@ -1,14 +1,6 @@
 """Normalize and check the generated API reference contract."""
 
 HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options", "trace")
-ADMIN_OPERATION_IDS = {
-    "/v1/admin/models": ("list_models", "list_admin_models"),
-    "/v1/admin/organizations": ("list_organizations", "list_admin_organizations"),
-    "/v1/admin/organizations/{org_id}": ("get_organization", "get_admin_organization"),
-    "/v1/admin/organizations/{org_id}/members": (
-        "list_organization_members", "list_admin_organization_members"
-    ),
-}
 PUBLIC_EMAIL_VERIFICATION = ("post", "/v1/users/contact-email/verify")
 
 
@@ -17,6 +9,64 @@ def operations(spec):
         for method in HTTP_METHODS:
             if method in path_item:
                 yield method, path, path_item[method]
+
+
+def reachable_schemas(spec):
+    """Names of components/schemas referenced, directly or transitively, by paths."""
+    schemas = spec.get("components", {}).get("schemas", {})
+    prefix = "#/components/schemas/"
+    found, pending = set(), [spec["paths"]]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith(prefix):
+                name = ref[len(prefix):]
+                if name not in found:
+                    found.add(name)
+                    pending.append(schemas.get(name, {}))
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    return found
+
+
+def prune_components(spec):
+    """Drop schemas no remaining path reaches (directly or through other
+    components) and security schemes no operation or root requirement names.
+    Returns (removed schema names, removed security scheme names)."""
+    components = spec.get("components", {})
+    prefix = "#/components/"
+    found, pending = set(), [spec["paths"]]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith(prefix):
+                section, _, name = ref[len(prefix):].partition("/")
+                name = name.split("/")[0]
+                if (section, name) not in found:
+                    found.add((section, name))
+                    pending.append(components.get(section, {}).get(name, {}))
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    schemas = components.get("schemas", {})
+    removed_schemas = sorted(n for n in schemas if ("schemas", n) not in found)
+    for name in removed_schemas:
+        del schemas[name]
+    used = {name for requirement in spec.get("security", []) for name in requirement}
+    for _, _, operation in operations(spec):
+        used |= {name for requirement in operation.get("security", []) for name in requirement}
+    schemes = components.get("securitySchemes", {})
+    removed_schemes = sorted(n for n in schemes if n not in used)
+    for name in removed_schemes:
+        del schemes[name]
+    return removed_schemas, removed_schemes
+
+
+def used_tags(spec):
+    return {tag for _, _, operation in operations(spec) for tag in operation.get("tags", ())}
 
 
 def normalize_contract(spec):
@@ -31,10 +81,6 @@ def normalize_contract(spec):
             )
         if (method, path) == PUBLIC_EMAIL_VERIFICATION:
             operation["security"] = []
-        if method == "get" and path in ADMIN_OPERATION_IDS:
-            old_id, new_id = ADMIN_OPERATION_IDS[path]
-            if operation.get("operationId") == old_id:
-                operation["operationId"] = new_id
 
 
 def validate_contract(spec):
