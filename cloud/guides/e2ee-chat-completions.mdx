@@ -179,11 +179,15 @@ still see the outer `model` and `stream` fields and the public-key and
 visible metadata.
 
 On compatible NEAR models, you can require a key that lives in memory for one
-serving process and rotates on restart. The attested Ed25519 signer signs
-receipts and supplies the derived X25519 key used to decrypt requests. Each
-execution derives a separate symmetric key to encrypt its reply.
+serving process and rotates on restart. An Ed25519 signer supplies the derived
+X25519 request key. An ECDSA signer uses its attested secp256k1 key for request
+decryption. The selected signer signs the receipt, and each execution derives
+a separate symmetric key to encrypt its reply.
 
-Enable E2EE v4 and the ephemeral mode together. This mode requires Ed25519.
+Enable E2EE v4 and the ephemeral mode together. Choose the signing algorithm
+offered by the model. Ed25519 is the default. To use ECDSA, set
+`signingAlgo: 'ecdsa'` in JavaScript, `signing_algo='ecdsa'` in Python,
+`signing_algo: SigningAlgo::Ecdsa` in Rust, or `SigningAlgo: nearai.ECDSA` in Go.
 
 | SDK | Client settings |
 | --- | --- |
@@ -193,7 +197,7 @@ Enable E2EE v4 and the ephemeral mode together. This mode requires Ed25519.
 | [Go](/cloud/inference-sdk/go) | `E2EE: true`, `E2EEVersion: nearai.E2EEVersion4`, `ModelKeyMode: "ephemeral"` |
 
 Use the canonical model ID. Before sending a prompt, the SDK checks that the
-quote binds the model ID, original attestation nonce, and ephemeral signer. It
+quote binds the model ID, original attestation nonce, and exact encryption public key. It
 pins that public key for the Chat Completions request. The gateway does not
 substitute a default key if the requested key is unavailable.
 
