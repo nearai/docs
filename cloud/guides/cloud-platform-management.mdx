@@ -379,22 +379,6 @@ To bind a wallet, send `phase=prepare` with `near_account_id`. Sign the returned
 
 When `selected_org_binding_enabled` is true, bind before syncing. Otherwise, an initial sync can link the NEAR-authenticated user's default organization. A sync that requires a binding returns 409. Credit amounts are integer nano-USD (10^-9 USD); reward-unit strings use 24 decimal places.
 
-## Organization credentials
-
-An **organization owner** manages credentials with a user access token. An organization credential cannot create, list, change, rotate or revoke other organization credentials.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| POST | `/v1/organizations/{org_id}/credentials` | Create a credential and return its token once. |
-| GET | `/v1/organizations/{org_id}/credentials` | List metadata, transferred totals and audit history. |
-| PUT | `/v1/organizations/{org_id}/credentials/{id}` | Replace the name, permissions, constraints and expiry. |
-| DELETE | `/v1/organizations/{org_id}/credentials/{id}` | Revoke a credential. |
-| POST | `/v1/organizations/{org_id}/credentials/{id}/rotate` | Replace the token and invalidate its previous value. |
-
-Creation and updates require a name, permissions and expiry. Permissions are `credits:read`, `credits:transfer`, or both. Expiry must be in the future and within 366 days. The optional `credits:transfer` entry within `constraints` can limit the per-transfer amount, total amount, source types and recipient organization ids. Constraints narrow the organization's transfer policy; they cannot enable a prohibited transfer.
-
-Check `management_enabled` in the list response. Creating, updating or rotating a credential requires credential management to be enabled. Save a newly issued token securely; list responses do not return it. Send it as the bearer credential on credit operations.
-
 ## Credit transfers
 
 An organization owner can use a user access token. Automation can use an organization credential: `credits:read` for capacity and history, and `credits:transfer` for sending. Sending must also be enabled for the organization. An ordinary member or organization admin user token does not grant owner access to these operations.

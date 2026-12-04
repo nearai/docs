@@ -31,7 +31,12 @@ EXCLUDED_OPERATIONS = {
 }
 # Administrative and internal operations are not part of the published reference.
 EXCLUDED_PATH_PREFIXES = ("/v1/admin/", "/v1/internal/")
-EXCLUDED_PATHS = {"/v1/check_api_key"}
+EXCLUDED_PATHS = {
+    "/v1/check_api_key",
+    "/v1/organizations/{org_id}/credentials",
+    "/v1/organizations/{org_id}/credentials/{id}",
+    "/v1/organizations/{org_id}/credentials/{id}/rotate",
+}
 
 # `--cloud-platform` mode: build the Cloud Platform API tab from the cloud-platform
 # public spec file, read from the local path in CP_SPEC_FILE (never fetched).
@@ -43,7 +48,7 @@ CP_INTRO = "api-reference/cloud-platform/introduction"
 CP_TAG_ORDER = [  # unlisted tags are appended alphabetically
     "Authentication", "Account", "Organizations", "Members", "Invitations",
     "Workspaces", "API keys", "Usage", "Billing", "Reporting tokens", "Services",
-    "Staking Farm", "Organization credentials", "Credits",
+    "Staking Farm", "Credits",
 ]
 
 os.chdir(ROOT)

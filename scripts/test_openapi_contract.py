@@ -46,9 +46,6 @@ class OpenAPIContractTests(unittest.TestCase):
             "/v1/organizations/{org_id}/staking/farm": {"get"},
             "/v1/organizations/{org_id}/staking/farm/sync": {"post"},
             "/v1/organizations/{org_id}/staking/farm/bind": {"post"},
-            "/v1/organizations/{org_id}/credentials": {"get", "post"},
-            "/v1/organizations/{org_id}/credentials/{id}": {"put", "delete"},
-            "/v1/organizations/{org_id}/credentials/{id}/rotate": {"post"},
             "/v1/organizations/{org_id}/credit/transfer": {"post"},
             "/v1/organizations/{org_id}/credit/transfers": {"get"},
             "/v1/organizations/{org_id}/credit/transfers/{id}": {"get"},
@@ -64,6 +61,7 @@ class OpenAPIContractTests(unittest.TestCase):
                 self.assertIn(f"{method.upper()} {path}", pages)
         for path in spec["paths"]:
             self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
+            self.assertNotIn("/credentials", path)
 
     def test_cloud_platform_sync_with_fixture(self):
         def op(tag):
@@ -162,6 +160,7 @@ class OpenAPIContractTests(unittest.TestCase):
     def test_published_spec_has_no_admin_or_internal_operations(self):
         for path in self.spec["paths"]:
             self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
+            self.assertNotIn("/credentials", path)
         self.assertNotIn("/v1/check_api_key", self.spec["paths"])
         self.assertFalse({"Admin", "Gateway"} & {t["name"] for t in self.spec["tags"]})
         docs = (ROOT / "docs.json").read_text()
@@ -197,6 +196,7 @@ class OpenAPIContractTests(unittest.TestCase):
             generated = json.loads((root / "api-reference/openapi.json").read_text())
             for path in generated["paths"]:
                 self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
+            self.assertNotIn("/credentials", path)
             self.assertNotIn("/v1/check_api_key", generated["paths"])
             self.assertIn("/v1/systemone", generated["paths"])
             self.assertEqual(generated["paths"]["/v1/systemone"]["post"]["summary"], "Create a decision")
