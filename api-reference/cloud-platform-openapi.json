@@ -4634,7 +4634,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransferOutcome"
+                  "$ref": "#/components/schemas/CompletedTransfer"
                 }
               }
             },
