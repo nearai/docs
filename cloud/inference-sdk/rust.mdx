@@ -155,7 +155,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## E2EE
 
-Set `e2ee: true` to encrypt supported Chat fields to a verified model key and decrypt the response automatically. E2EE is off by default. When enabled, the SDK uses [field encryption v3](/cloud/guides/e2ee-chat-completions) to bind the reply key to each encrypted request field.
+Set `e2ee: true` to encrypt Chat requests to a verified model key and decrypt the response automatically. E2EE is off by default. Starting in `nearai-inference-sdk` `0.4.0`, enabling E2EE defaults to whole-body Padme-padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) with authenticated stream termination; set `e2ee_version: E2eeVersion::V3` explicitly when targeting a v3-only endpoint. For manual v4 requests across all supported endpoints, use `prepare_e2ee_v4_request`.
 
 E2EE requires a NEAR vLLM model with attestation enabled. Other providers use Gateway-only verification; set `e2ee: false` for those models.
 

@@ -6,18 +6,18 @@ icon: "message-square-lock"
 ---
 
 
-NEAR AI Cloud runs both the gateway and model inference inside Trusted Execution Environments (TEEs), providing strong hardware-level isolation. End-to-end encryption (E2EE) adds an additional layer of protection by encrypting your messages with the model's public key before they leave your machine.
+NEAR AI Cloud runs both the gateway and model inference inside Trusted Execution Environments (TEEs), providing strong hardware-level isolation. End-to-end encryption (E2EE) adds an additional layer of protection by encrypting your requests with the model's public key before they leave your machine.
 
 This guide uses the NEAR model E2EE protocol. The gateway sends client-E2EE requests only to a compatible NEAR-serving path; if none is available, the request is unsupported rather than routed through a different E2EE protocol.
 
 ## Why Use E2EE?
 
-With E2EE enabled, your messages are encrypted client-side using the model's public key, which is cryptographically bound to its TEE attestation. This provides:
+With E2EE enabled, your requests are encrypted client-side using the model's public key, which is cryptographically bound to its TEE attestation. This provides:
 
-- **Defense in depth** — Multiple independent encryption layers on top of TLS
-- **Model-specific encryption** — Only model environments holding the attested model key can decrypt your messages
-- **Cryptographic binding** — Messages are tied to a verified TEE through attestation
-- **Reply-key binding** — Each encrypted request field authenticates the public key that will receive the reply
+- **Defense in depth**: Multiple independent encryption layers on top of TLS
+- **Model-specific encryption**: Only model environments holding the attested model key can decrypt your requests
+- **Cryptographic binding**: Requests are tied to a verified TEE through attestation
+- **Whole-body confidentiality and authenticated responses (v4)**: Protocol v4 encrypts the full JSON request body inside a Padme-padded authenticated envelope, derives a per-execution symmetric response key bound to the request shared secret and fresh `response_salt`, encrypts full JSON responses (`encrypted_response`) and SSE events (`encrypted_event`), and authenticates stream termination (`encrypted_end`) and mid-stream aborts (`encrypted_abort`)
 
 ### Via Gateway
 
@@ -34,40 +34,120 @@ sequenceDiagram
     GatewayTEE->>Client: Model attestation candidates
 
     Note over Client: Verify candidates and select a key<br/>under the application's acceptance policy
-    Note over Client: Generate ephemeral key pair
-    Note over Client: Encrypt messages with the selected model key
+    Note over Client: Generate ephemeral reply key pair
+    Note over Client: Encrypt request envelope with the selected model key<br/>and retain the ECDH shared secret
 
     Client->>GatewayTEE: POST /chat/completions<br/>with encryption headers
     GatewayTEE->>ModelTEE: Forward encrypted request
-    Note over ModelTEE: Decrypt with private key<br/>Process with LLM<br/>Encrypt response with client's public key
+    Note over ModelTEE: Decrypt with private key<br/>Process with LLM<br/>Derive response key from request ECDH secret + response_salt<br/>Encrypt whole response or SSE frames
     ModelTEE->>GatewayTEE: Encrypted response
     GatewayTEE->>Client: Encrypted response
 
-    Note over Client: Decrypt with private key
+    Note over Client: Derive response key, verify AAD, and decrypt exclusively inner JSON
 ```
 
 ---
 
 ## Encryption Protocol
 
-The SDK uses E2EE protocol v3 for both Ed25519 and ECDSA. The client generates a fresh reply key pair for each request. When encrypting each field, it supplies the reply public key and the field's protocol label as additional authenticated data (AAD). The model proxy checks both before processing the field.
+NEAR AI Cloud supports two authenticated E2EE protocol versions for both Ed25519 and ECDSA:
 
-| Signing algorithm | Suite ID | Reply public key used in AAD | Key exchange and encryption |
+- **Version 4 (`X-Encryption-Version: 4`, default in SDK `0.4.0+`)**: Wraps the entire request JSON body in a single Padme-padded `encrypted_request` envelope, rejects unknown outer fields, enforces `+/- 300 s` timestamp freshness and replay deduplication, derives a per-execution symmetric response key from the request ECDH shared secret and a fresh 16-byte `response_salt`, encrypts whole JSON responses into `encrypted_response` and whole SSE chunks into `encrypted_event`, and authenticates terminal SSE state with `encrypted_end` or `encrypted_abort` before `data: [DONE]`.
+- **Version 3 (`X-Encryption-Version: 3`, legacy opt-in)**: Encrypts individual request and response fields: request fields use per-field AAD bound to the reply public key, while responses are encrypted to the reply public key with empty AAD. Legacy v3 remains supported for v3-only endpoints and pre-`0.4.0` SDK releases.
+
+Both versions share the same cryptographic suites:
+
+| Signing algorithm | Suite ID | Canonical reply public key used in AAD | Key exchange and AEAD |
 | --- | --- | --- | --- |
-| Ed25519 (SDK default) | `0x02` | 32-byte Ed25519 key | X25519 ECDH, HKDF-SHA256, XChaCha20-Poly1305 |
-| ECDSA | `0x01` | 65-byte uncompressed key including its `0x04` prefix | secp256k1 ECDH, HKDF-SHA256, AES-256-GCM |
+| Ed25519 (SDK default) | `0x02` | 32-byte Ed25519 key | X25519 ECDH, HKDF-SHA256 (`ed25519_encryption`), XChaCha20-Poly1305 (24-byte nonce) |
+| ECDSA | `0x01` | 65-byte uncompressed key including its `0x04` prefix | secp256k1 ECDH, HKDF-SHA256 (`ecdsa_encryption`), AES-256-GCM (12-byte nonce) |
 
-To build the request AAD, concatenate these bytes in order.
+Both directions reject non-contributory (all-zero) X25519 shared secrets before HKDF derivation.
+
+### Version 4 Wire Format
+
+In v4, the outer HTTP JSON body is restricted to a strict allowlist (unknown top-level keys return `400 Bad Request`):
+
+| Endpoints | Scope | Allowed outer JSON keys |
+| --- | --- | --- |
+| `/v1/chat/completions` | Gateway & direct proxy | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
+| `/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations` | Gateway & direct proxy | `model` (required string), `encrypted_request` (required hex string) |
+| `/v1/completions` | Direct proxy only | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
+
+The plaintext inside `encrypted_request` is a binary frame zero-padded to its exact canonical Padme bucket (minimum 256-byte block, aligned to 256 bytes):
 
 ```text
-UTF8("nearai-e2ee-request-v3") || suite_id || reply_public_key || 0x00 || UTF8(field_label)
+Request frame = 0x04
+                || client_unix_secs_u64_be
+                || request_nonce_16
+                || inner_len_u32_be
+                || inner_json_utf8
+                || 0x00 * pad_len
+
+Request AAD   = UTF8("nearai-e2ee-request-v4")
+                || suite_id_u8
+                || canonical_reply_public_key
+                || 0x00 || UTF8(endpoint_path)
+                || 0x00 || UTF8(outer_model)
+                || 0x00 || outer_stream_u8
 ```
 
-Use the literal label `messages[].content` for every message position. Response fields use the validated reply key and empty AAD. See the [wire protocol](https://github.com/nearai/inference-proxy/blob/97b1203e529cad97ba7289f2592a0b63dc41f26f/docs/e2ee.md#version-3) for all field labels and ciphertext formats.
+For each execution, the proxy samples a fresh 16-byte `response_salt`, derives a 32-byte symmetric response key from the request's 32-byte ECDH shared secret via HKDF-SHA256, and encrypts whole-response / whole-event Padme-padded frames (minimum 64-byte block, exact canonical Padme length verified on decode):
+
+```text
+Response key info = UTF8("nearai-e2ee-response-key-v4")
+                    || suite_id_u8
+                    || canonical_reply_public_key
+                    || 0x00 || request_nonce_16
+
+Response key      = HKDF-SHA256(
+                      ikm  = request_ecdh_shared_secret_32,
+                      salt = response_salt_16,
+                      info = response_key_info,
+                      len  = 32
+                    )
+
+Response wire blob (hex) = response_salt_16 || nonce (12 or 24) || ciphertext + tag (16)
+
+Response frame    = inner_len_u32_be || json_utf8 || 0x00 * pad_len
+
+Response AAD      = UTF8("nearai-e2ee-response-v4")
+                    || suite_id_u8
+                    || canonical_reply_public_key
+                    || 0x00 || request_nonce_16
+                    || 0x00 || response_salt_16
+                    || 0x00 || UTF8(endpoint_path)
+                    || 0x00 || outer_stream_u8
+                    || 0x00 || frame_kind_u8
+                    || 0x00 || chunk_seq_u64_be
+                    || is_final_u8
+```
+
+Response frame kinds:
+
+| `frame_kind` | Outer JSON key | `chunk_seq` / `is_final` | Inner plaintext |
+| --- | --- | --- | --- |
+| `0x01` (`RESPONSE`) | `encrypted_response` | `0`, `1` | Full non-streaming JSON response (all supported endpoints) |
+| `0x02` (`STREAM_EVENT`) | `encrypted_event` | `0, 1, ...`, `0` | Full SSE JSON chunk |
+| `0x03` (`STREAM_END`) | `encrypted_end` | `N`, `1` | Strictly `{"chunk_count": N}` before `data: [DONE]` |
+| `0x04` (`STREAM_ABORT`) | `encrypted_abort` | `N`, `1` | `{"chunk_count": N, "error": {"message", "type", "code"}}` on mid-stream error |
+
+Outer HTTP JSON envelopes carry only minimal routing/billing metadata (`id`, `object`, `created`, `model`, `service_tier`, and numeric `usage`) alongside a single ciphertext field. Clients must select JSON vs SSE decoding solely from the request's `stream` flag, pin `response_salt` from `chunk_seq = 0`, return exclusively the authenticated inner JSON (never merging outer metadata), and reject plaintext payload fields or unauthenticated SSE `event: error` frames.
+
+### Privacy Boundaries
+
+Payload encryption protects the plaintext request and response bodies from the gateway, but it does not hide everything:
+
+- **Visible metadata and traffic analysis**: The gateway still observes routing metadata (`model`, `stream`, `X-Model-Pub-Key`, `X-Client-Pub-Key`), Padme-padded ciphertext sizes, request and chunk timing, and the allowlisted plaintext response metadata (`id`, `object`, `created`, `model`, `service_tier`, `usage`).
+- **Key lifetime and forward secrecy**: Requests encrypt to a long-lived model TEE keypair. Compromise of that model private key would expose past ciphertexts captured by an observer.
+- **Replay-protection scope**: Replay deduplication is maintained in memory per proxy process (`660 s` window) and does not span separate proxy replicas or process restarts.
+- **Prefix-cache isolation**: Engine prompt-prefix caching (`cache_salt`) is partitioned separately from payload encryption. Gateway-routed v4 chat traffic is partitioned per organization and domain-separated from plaintext/v3 namespaces by default; clients requiring KV-cache timing isolation independent of the gateway should pass a per-session secret `cache_salt` inside the encrypted inner request body.
+
+See the [wire protocol specification](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md) for the full Version 4 and Version 3 reference and cross-language test vectors.
 
 ## Quick Start
 
-Set `e2ee: true` on the [JavaScript client](/cloud/inference-sdk/javascript). It verifies the model key, encrypts the request, and decrypts the reply. Verify the response signature before using the answer.
+Install `@nearai/inference-sdk` `0.4.0` or later and set `e2ee: true` on the [JavaScript client](/cloud/inference-sdk/javascript). Chat E2EE remains opt-in; starting in `0.4.0`, enabling it selects E2EE v4 by default, verifying the model key, encrypting the full request body with Padme padding, authenticating the response sequence and terminal frame, and decrypting the reply. Verify the response signature before using the answer.
 
 ```javascript
 import { InferenceClient } from '@nearai/inference-sdk/node';
@@ -88,50 +168,61 @@ if (receipt.signatureKind !== 'provider_tee') {
 console.log(completion.choices[0]?.message.content);
 ```
 
-The [Python](/cloud/inference-sdk/python#e2ee), [Rust](/cloud/inference-sdk/rust#e2ee), and [Go](/cloud/inference-sdk/go#e2ee) SDKs also support this flow.
+The [Python](/cloud/inference-sdk/python#e2ee) (`e2ee=True`), [Rust](/cloud/inference-sdk/rust#e2ee) (`e2ee: true`), and [Go](/cloud/inference-sdk/go#e2ee) (`E2EE: true`) SDKs (`0.4.0+`, Go module `go/v0.4.0+`) also default to E2EE v4 when encryption is enabled. Callers targeting a v3-only endpoint must explicitly select v3 (`e2eeVersion: 3` in JavaScript, `e2ee_version=3` in Python, `E2EEVersion: nearai.E2EEVersion3` in Go, or `e2ee_version: E2eeVersion::V3` in Rust).
 
 ## Step-by-Step Guide
 
+For the manual JavaScript walkthrough below, install `@nearai/inference-sdk` `0.4.0+` alongside pinned Noble cryptography packages matching the subpath imports used in Steps 2-5:
+
+```bash
+npm install @nearai/inference-sdk@^0.4.0 @noble/curves@2.4.0 @noble/hashes@2.4.0 @noble/ciphers@1.3.0
+```
+
 ### Step 1: Get the Model's Public Key
 
-The SDK fetches fresh attestation evidence, checks the nonce on each report, and returns the verified model reports. Select an Ed25519 public key from those reports. You will encrypt the prompt to this key and send it in `X-Model-Pub-Key` to route the request. This public model can be verified without an API key.
+The SDK fetches fresh attestation evidence, checks the nonce on each report, and returns the verified model reports. Select an Ed25519 public key from those reports. You will encrypt the request envelope to this key and send it in `X-Model-Pub-Key` to route the request. This public model can be verified without an API key.
 
 ```javascript
-import { InferenceClient } from '@nearai/inference-sdk/node';
+import {
+  AttestationClient,
+  InferenceClient,
+  verifyModelResponse,
+} from '@nearai/inference-sdk/node';
 import { randomBytes } from 'node:crypto';
 
 const model = 'z-ai/glm-5.3-flash';
 const client = new InferenceClient();
 const { models } = await client.verify(model);
-const modelPublicKeyHex = models.find(
-  (report) => report.signer.signingAlgo === 'ed25519' && report.signingPublicKey
-)?.signingPublicKey;
-if (!modelPublicKeyHex) throw new Error('No verified Ed25519 model key');
+const selectedModelReport = models.find(
+  (report) => report.signer.signingAlgo === 'ed25519' && report.signingPublicKey,
+);
+if (!selectedModelReport?.signingPublicKey) {
+  throw new Error('No verified Ed25519 model key');
+}
+const modelPublicKeyHex = selectedModelReport.signingPublicKey;
 ```
 
 ---
 
 ### Step 2: Generate Client Key Pair
 
-Generate a fresh Ed25519 key pair for this request. Use the public key for the request AAD and the private key to decrypt the response.
+Generate a fresh Ed25519 key pair for this request. Its public key is sent in `X-Client-Pub-Key` and bound into both the request and response AADs.
 
 ```javascript
 import { ed25519 } from '@noble/curves/ed25519.js';
 
-// Generate Ed25519 key pair
+// Only the public key is needed after derivation: v4 decrypts responses
+// symmetrically using the request ECDH shared secret from Step 3.
 const privateKeyBytes = randomBytes(32);
 const publicKeyBytes = ed25519.getPublicKey(privateKeyBytes);
 const clientPublicKeyHex = Buffer.from(publicKeyBytes).toString('hex');
-const clientX25519Secret = ed25519.utils.toMontgomerySecret(privateKeyBytes);
-
-console.log('Client public key:', clientPublicKeyHex);
 ```
 
 ---
 
-### Step 3: Encrypt Your Messages
+### Step 3: Encrypt Your Request Envelope
 
-Encrypt message content using the model's public key. The protocol uses X25519 ECDH key exchange, HKDF-SHA256 key derivation, and XChaCha20-Poly1305 symmetric encryption.
+Serialize the entire inner request JSON (including `model`, `messages`, `tools`, `stream`, and sampling options), wrap it in the v4 binary frame with Padme padding, and encrypt it to the model's public key using X25519 ECDH, HKDF-SHA256, and XChaCha20-Poly1305. Keep the 32-byte `sharedSecret` and 16-byte `requestNonce` in memory to derive the response decryption key in Step 5.
 
 ```javascript
 import { x25519 } from '@noble/curves/ed25519.js';
@@ -139,41 +230,84 @@ import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 
-function encryptForModel(plaintext, modelEd25519PubHex, replyKeyHex, field) {
-  // Convert model's Ed25519 public key to X25519
-  const modelEd25519Pub = Buffer.from(modelEd25519PubHex, 'hex');
-  const modelX25519Pub = ed25519.utils.toMontgomery(modelEd25519Pub);
-
-  // Generate ephemeral X25519 key pair
-  const ephemeralPrivate = randomBytes(32);
-  const ephemeralPublic = x25519.getPublicKey(ephemeralPrivate);
-
-  // X25519 ECDH key exchange
-  const sharedSecret = x25519.getSharedSecret(ephemeralPrivate, modelX25519Pub);
-
-  // Derive symmetric key with HKDF-SHA256
-  const symmetricKey = hkdf(sha256, sharedSecret, undefined, Buffer.from('ed25519_encryption'), 32);
-
-  // Encrypt with XChaCha20-Poly1305 (24-byte nonce)
-  const nonce = randomBytes(24);
-  const aad = Buffer.concat([
-    Buffer.from('nearai-e2ee-request-v3'), Buffer.from([0x02]),
-    Buffer.from(replyKeyHex, 'hex'), Buffer.from([0]), Buffer.from(field, 'ascii'),
-  ]);
-  const cipher = xchacha20poly1305(symmetricKey, nonce, aad);
-  const ciphertext = cipher.encrypt(new TextEncoder().encode(plaintext));
-
-  // Wire format: [ephemeral_pubkey (32)][nonce (24)][ciphertext + tag]
-  return Buffer.concat([
-    Buffer.from(ephemeralPublic),
-    nonce,
-    Buffer.from(ciphertext)
-  ]).toString('hex');
+function padmeLen(length) {
+  if (length <= 1) return length;
+  const e = Math.floor(Math.log2(length));
+  const s = Math.floor(Math.log2(e)) + 1;
+  const z = e - s;
+  if (z <= 0) return length;
+  const step = 2 ** z;
+  return Math.ceil(length / step) * step;
 }
 
-const encryptedContent = encryptForModel(
-  'What is the capital of France?',
-  modelPublicKeyHex, clientPublicKeyHex, 'messages[].content'
+function paddedFrameLen(unpaddedLen, minBlock) {
+  const padded = Math.max(padmeLen(unpaddedLen), minBlock);
+  return Math.ceil(padded / minBlock) * minBlock;
+}
+
+function encryptV4Request(innerBody, modelEd25519PubHex, replyKeyHex, endpointPath, model, stream) {
+  const innerJson = Buffer.from(JSON.stringify(innerBody), 'utf8');
+  const requestNonce = randomBytes(16);
+  const unixSecs = BigInt(Math.floor(Date.now() / 1000));
+
+  // Binary frame: [0x04][unix_secs_u64_be][nonce_16][inner_len_u32_be][inner_json][zero_pad]
+  const headerLen = 1 + 8 + 16 + 4;
+  const totalLen = paddedFrameLen(headerLen + innerJson.length, 256);
+  const frame = Buffer.alloc(totalLen);
+  frame[0] = 0x04;
+  frame.writeBigUInt64BE(unixSecs, 1);
+  requestNonce.copy(frame, 9);
+  frame.writeUInt32BE(innerJson.length, 25);
+  innerJson.copy(frame, 29);
+
+  const aad = Buffer.concat([
+    Buffer.from('nearai-e2ee-request-v4'),
+    Buffer.from([0x02]),
+    Buffer.from(replyKeyHex, 'hex'),
+    Buffer.from([0]),
+    Buffer.from(endpointPath, 'utf8'),
+    Buffer.from([0]),
+    Buffer.from(model, 'utf8'),
+    Buffer.from([0, stream ? 1 : 0]),
+  ]);
+
+  const modelX25519Pub = ed25519.utils.toMontgomery(Buffer.from(modelEd25519PubHex, 'hex'));
+  const ephemeralPrivate = randomBytes(32);
+  const ephemeralPublic = x25519.getPublicKey(ephemeralPrivate);
+  const sharedSecret = x25519.getSharedSecret(ephemeralPrivate, modelX25519Pub);
+  if (sharedSecret.every((b) => b === 0)) {
+    throw new Error('Non-contributory X25519 shared secret');
+  }
+  const symmetricKey = hkdf(sha256, sharedSecret, undefined, Buffer.from('ed25519_encryption'), 32);
+
+  const nonce = randomBytes(24);
+  const ciphertext = xchacha20poly1305(symmetricKey, nonce, aad).encrypt(frame);
+
+  // Wire format: [ephemeral_pubkey (32)][nonce (24)][ciphertext + tag]
+  return {
+    requestNonce,
+    sharedSecret,
+    encryptedRequestHex: Buffer.concat([
+      Buffer.from(ephemeralPublic),
+      nonce,
+      Buffer.from(ciphertext),
+    ]).toString('hex'),
+  };
+}
+
+const innerBody = {
+  model,
+  messages: [{ role: 'user', content: 'What is the capital of France?' }],
+  stream: false,
+};
+
+const { requestNonce, sharedSecret, encryptedRequestHex } = encryptV4Request(
+  innerBody,
+  modelPublicKeyHex,
+  clientPublicKeyHex,
+  '/v1/chat/completions',
+  model,
+  false,
 );
 ```
 
@@ -181,10 +315,18 @@ const encryptedContent = encryptForModel(
 
 ### Step 4: Make the Encrypted Request
 
-Send the ciphertext and both public keys. The model decrypts the prompt and encrypts its reply to your public key. This HTTP request uses standard HTTPS. The [SDK quick start](#quick-start) also pins the inference connection to the attested Gateway key.
+Send the strict outer envelope (`model`, `encrypted_request`, and `stream`) with the v4 headers. The model decrypts the inner request, validates its timestamp, nonce, and matching `model`/`stream`, and encrypts the full response using the derived symmetric response key. Retain the exact outer request and response wire bytes if you want to verify the TEE completion receipt afterward. This HTTP request uses standard HTTPS; the [SDK quick start](#quick-start) also pins the inference connection to the attested Gateway key.
 
 ```javascript
 const apiKey = process.env.NEARAI_API_KEY;
+if (!apiKey) throw new Error('NEARAI_API_KEY is required');
+const outerRequestBody = JSON.stringify({
+  model,
+  stream: false,
+  encrypted_request: encryptedRequestHex,
+});
+const outerRequestBytes = Buffer.from(outerRequestBody, 'utf8');
+
 const chatResponse = await fetch('https://cloud-api.near.ai/v1/chat/completions', {
   method: 'POST',
   headers: {
@@ -193,127 +335,202 @@ const chatResponse = await fetch('https://cloud-api.near.ai/v1/chat/completions'
     'X-Signing-Algo': 'ed25519',
     'X-Client-Pub-Key': clientPublicKeyHex,
     'X-Model-Pub-Key': modelPublicKeyHex,
-    'X-Encryption-Version': '3',
+    'X-Encryption-Version': '4',
     'x-no-aliasing': 'true',
   },
-  body: JSON.stringify({
-    model,
-    messages: [{
-      role: 'user',
-      content: encryptedContent
-    }],
-    stream: false
-  })
+  body: outerRequestBytes,
 });
 
 if (!chatResponse.ok) throw new Error(`Chat request failed: ${chatResponse.status}`);
-const data = await chatResponse.json();
+const contentType = (chatResponse.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+if (contentType !== 'application/json') {
+  throw new Error(`Expected application/json response, got ${contentType || 'none'}`);
+}
+const wireResponseBytes = Buffer.from(await chatResponse.arrayBuffer());
+const outerEnvelope = JSON.parse(wireResponseBytes.toString('utf8'));
 ```
 
 #### Required Headers
 
 | Header | Description |
-|--------|-------------|
-| `X-Signing-Algo` | Set to `ed25519` |
-| `X-Client-Pub-Key` | Your Ed25519 public key in hex format (32 bytes / 64 hex chars) |
-| `X-Encryption-Version` | Set to `3` |
-| `X-Model-Pub-Key` | Ed25519 public key from the selected, verified model report; required as the gateway routing pin |
-| `x-no-aliasing` | Set to `true` for gateway requests so the model ID and attested model key cannot be silently redirected. |
-
-The SDK also sends `X-Encrypt-All-Fields: true`. In manual E2EE v3 requests this header is optional. Encrypt all supported [function and tool fields](#encrypting-all-fields-tool-calling) whenever they appear.
+| --- | --- |
+| `X-Signing-Algo` | Set to `ed25519` (or `ecdsa`) |
+| `X-Client-Pub-Key` | Your fresh reply public key in hex format (32 bytes / 64 hex chars for Ed25519; 64 or 65 bytes for ECDSA) |
+| `X-Model-Pub-Key` | Public key from the selected, verified model report; required on all gateway v4 requests |
+| `X-Encryption-Version` | Set to `4` |
+| `x-no-aliasing` | Set to `true` for gateway requests so the model ID and attested model key cannot be silently redirected |
 
 ---
 
 ### Step 5: Decrypt the Response
 
-The response `content`, `reasoning_content`, and `reasoning` fields can contain hex-encoded encrypted data. Decrypt each populated field with the request’s reply private key and empty AAD.
+For a non-streaming response (`stream: false`), validate that the outer envelope contains only allowed metadata keys (`id`, `object`, `created`, `model`, `service_tier`, `usage`) with expected JSON types plus `encrypted_response` (rejecting plaintext payload keys, `error`, malformed metadata types, or any unknown outer field). Decode `encrypted_response` with strict hex validation, derive the symmetric response key from `sharedSecret` and the blob's leading 16-byte `response_salt`, authenticate with `frameKind = 0x01`, `chunkSeq = 0`, `isFinal = true`, validate canonical Padme padding and fatal UTF-8 decoding, verify the decrypted JSON is a non-null object and `outerEnvelope.id === inner.id` when `outerEnvelope.id` is present, and return **exclusively** the decrypted inner JSON object. Fetch and verify the `provider_tee` receipt for `completion.id` against `outerRequestBytes` and `wireResponseBytes` using `selectedModelReport` before acting on the decrypted output.
 
 ```javascript
-function decryptResponse(encryptedHex, clientX25519Secret) {
-  const data = Buffer.from(encryptedHex, 'hex');
+const ALLOWED_OUTER_KEYS = new Set([
+  'id',
+  'object',
+  'created',
+  'model',
+  'service_tier',
+  'usage',
+  'encrypted_response',
+]);
 
-  // Parse wire format: [ephemeral_pubkey (32)][nonce (24)][ciphertext + tag]
-  const ephemeralPub = data.slice(0, 32);
-  const nonce = data.slice(32, 56);
-  const ciphertext = data.slice(56);
-
-  // X25519 ECDH with the ephemeral public key from the response
-  const sharedSecret = x25519.getSharedSecret(clientX25519Secret, ephemeralPub);
-
-  // Derive symmetric key with HKDF-SHA256
-  const symmetricKey = hkdf(sha256, sharedSecret, undefined, Buffer.from('ed25519_encryption'), 32);
-
-  // Decrypt with XChaCha20-Poly1305
-  const decipher = xchacha20poly1305(symmetricKey, nonce);
-  const plaintext = decipher.decrypt(ciphertext);
-
-  return new TextDecoder().decode(plaintext);
+function decodeStrictHex(hex, field) {
+  if (typeof hex !== 'string' || hex.length === 0 || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+    throw new Error(`Invalid hex encoding in ${field}`);
+  }
+  return Buffer.from(hex, 'hex');
 }
 
-// Decrypt response fields
-const msg = data.choices[0].message;
+function decryptV4Blob(
+  encryptedHex,
+  sharedSecret,
+  replyKeyHex,
+  requestNonce,
+  endpointPath,
+  outerStream,
+  frameKind,
+  chunkSeq,
+  isFinal,
+) {
+  const raw = decodeStrictHex(encryptedHex, 'encrypted_response');
+  if (raw.length < 16 + 24 + 16) throw new Error('Response blob too short');
+  const responseSalt = raw.subarray(0, 16);
+  const nonce = raw.subarray(16, 40);
+  const ciphertext = raw.subarray(40);
 
-if (msg.content) {
-  console.log('Content:', decryptResponse(msg.content, clientX25519Secret));
+  const replyKeyBytes = decodeStrictHex(replyKeyHex, 'replyKeyHex');
+  const keyInfo = Buffer.concat([
+    Buffer.from('nearai-e2ee-response-key-v4'),
+    Buffer.from([0x02]),
+    replyKeyBytes,
+    Buffer.from([0]),
+    requestNonce,
+  ]);
+  const responseKey = hkdf(sha256, sharedSecret, responseSalt, keyInfo, 32);
+
+  const seqBuf = Buffer.alloc(8);
+  seqBuf.writeBigUInt64BE(BigInt(chunkSeq), 0);
+  const aad = Buffer.concat([
+    Buffer.from('nearai-e2ee-response-v4'),
+    Buffer.from([0x02]),
+    replyKeyBytes,
+    Buffer.from([0]),
+    requestNonce,
+    Buffer.from([0]),
+    responseSalt,
+    Buffer.from([0]),
+    Buffer.from(endpointPath, 'utf8'),
+    Buffer.from([0, outerStream ? 1 : 0, 0, frameKind, 0]),
+    seqBuf,
+    Buffer.from([isFinal ? 1 : 0]),
+  ]);
+
+  const frame = Buffer.from(xchacha20poly1305(responseKey, nonce, aad).decrypt(ciphertext));
+  if (frame.length < 4) throw new Error('Truncated response frame');
+  const innerLen = frame.readUInt32BE(0);
+  const payloadEnd = 4 + innerLen;
+  if (
+    innerLen === 0 ||
+    payloadEnd > frame.length ||
+    frame.length !== paddedFrameLen(payloadEnd, 64)
+  ) {
+    throw new Error('Invalid response frame length');
+  }
+  for (let i = payloadEnd; i < frame.length; i += 1) {
+    if (frame[i] !== 0) throw new Error('Non-zero padding byte in response frame');
+  }
+  const innerText = new TextDecoder('utf-8', { fatal: true }).decode(frame.subarray(4, payloadEnd));
+  return JSON.parse(innerText);
 }
-if (msg.reasoning_content) {
-  console.log('Reasoning:', decryptResponse(msg.reasoning_content, clientX25519Secret));
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
-if (msg.reasoning) {
-  console.log('Reasoning:', decryptResponse(msg.reasoning, clientX25519Secret));
+
+if (!isPlainObject(outerEnvelope)) {
+  throw new Error('Expected JSON object outer envelope');
 }
+for (const key of Object.keys(outerEnvelope)) {
+  if (!ALLOWED_OUTER_KEYS.has(key)) {
+    throw new Error(`Unexpected untrusted outer field: ${key}`);
+  }
+  if (key === 'encrypted_response') continue;
+  const val = outerEnvelope[key];
+  if (val === null || val === undefined) continue;
+  if (key === 'id' && (typeof val !== 'string' || val.length === 0)) {
+    throw new Error('Invalid outer metadata field: id');
+  }
+  if ((key === 'object' || key === 'model' || key === 'service_tier') && typeof val !== 'string') {
+    throw new Error(`Invalid outer metadata field: ${key}`);
+  }
+  if (key === 'created' && (typeof val !== 'number' || !Number.isSafeInteger(val))) {
+    throw new Error('Invalid outer metadata field: created');
+  }
+  if (key === 'usage' && !isPlainObject(val)) {
+    throw new Error('Invalid outer metadata field: usage');
+  }
+}
+const completion = decryptV4Blob(
+  outerEnvelope.encrypted_response,
+  sharedSecret,
+  clientPublicKeyHex,
+  requestNonce,
+  '/v1/chat/completions',
+  false,
+  0x01,
+  0,
+  true,
+);
+if (!isPlainObject(completion)) {
+  throw new Error('Expected decrypted inner JSON object');
+}
+if (outerEnvelope.id !== undefined && outerEnvelope.id !== null && outerEnvelope.id !== completion.id) {
+  throw new Error('Outer envelope id does not match authenticated inner id');
+}
+if (typeof completion.id !== 'string' || completion.id.length === 0) {
+  throw new Error('Decrypted completion is missing an authenticated id');
+}
+
+// Fetch the provider_tee receipt under the authenticated inner id and verify it
+// against the exact outer wire bytes and the selected verified model report.
+const attestationClient = new AttestationClient({ apiKey });
+const receipt = await attestationClient.fetchCompletionSignature({
+  completionId: completion.id,
+  signingAlgo: 'ed25519',
+});
+verifyModelResponse({
+  requestBody: outerRequestBytes,
+  responseBody: wireResponseBytes,
+  signature: receipt,
+  attestation: selectedModelReport,
+});
+console.log(completion.choices[0]?.message?.content);
 ```
+
+For streaming SSE responses (`stream: true`), each `encrypted_event` uses `frameKind = 0x02`, monotonic `chunkSeq = 0, 1, ...`, and `isFinal = false`, pinning `response_salt` from `chunkSeq = 0` across the entire stream. Immediately before `data: [DONE]`, the proxy emits either a terminal `encrypted_end` (`frameKind = 0x03`, `chunkSeq = N`, `isFinal = true`, decrypting strictly to `{"chunk_count": N}`) on clean completion, or `encrypted_abort` (`frameKind = 0x04`, `chunkSeq = N`, `isFinal = true`, decrypting to `{"chunk_count": N, "error": {"message", "type", "code"}}`) if the upstream failed mid-stream. Clients must authenticate `encrypted_end` or `encrypted_abort`, reject streams that end without an authenticated terminal frame and `data: [DONE]`, hold `[DONE]` until EOF tail validation succeeds, verify outer `id` consistency when present, and reject any unauthenticated SSE `event: error` or plaintext `data: {"error": ...}` frame. When `encrypted_abort` arrives (including as the first event the client sees), surface the authenticated error and do not expect a completion receipt: the gateway can still record usage already observed before the abort, so treat any resubmission as a new inference request that may incur a separate charge.
 
 ---
 
-## Encrypting All Fields (Tool Calling)
+## Supported Endpoints & Tool Calling
 
-E2EE protocol v3 encrypts supported function and tool fields whenever they appear. Serialize a tool's parameter schema or a multimodal content array to JSON before encrypting it as one field.
+Because v4 encrypts the full inner JSON request body, tool definitions (`tools`), `tool_choice`, tool call names and arguments, `response_format`, system prompts, `logprobs`, and sampling parameters are protected automatically without per-field labels or `X-Encrypt-All-Fields`.
 
-| Direction | Protected examples |
-| --- | --- |
-| Request | Function names, descriptions and parameter schemas in tool definitions, named tool choices, and function names and arguments in message tool calls |
-| Response | Function names and arguments, refusal, tool results, and logprob tokens and bytes |
+- **Gateway endpoints**: `POST /v1/chat/completions` (JSON and SSE streaming), `POST /v1/embeddings`, `POST /v1/rerank` (results sorted descending by `relevance_score`, with `top_n` and `return_documents: false` applied inside the TEE before encryption), `POST /v1/score`, and `POST /v1/images/generations` (requires `response_format: "b64_json"`; image count is reported in plaintext `usage.images` while image bytes stay inside `encrypted_response`). Use `prepareE2eeV4Request` (JS), `prepare_e2ee_v4_request` (Python/Rust), or `PrepareE2EEV4Request` (Go) for non-chat endpoints. Gateway-stored `provider_tee` receipts (`GET /v1/signature/{id}`) are available for `/v1/chat/completions` and `/v1/images/generations`; `/v1/embeddings`, `/v1/rerank`, and `/v1/score` support v4 encryption but do not store gateway-retrievable receipts.
+- **Direct proxy only**: `POST /v1/completions` (JSON and SSE streaming); the gateway rejects E2EE headers on `/v1/completions`.
+- **Server-side web search**: `web_context_search` is supported under E2EE v4 on streaming chat requests (`stream: true` with absent `n` or exact integer `n: 1`) because the full `tools` array is authenticated inside `encrypted_request`. Derived search queries generated inside the model TEE are sent to the configured external search provider. `web_context_search` remains disabled under legacy field-level E2EE (v1-v3).
+- **Unsupported under v4**: Multipart uploads (`/v1/images/edits`, `/v1/audio/transcriptions`), `/v1/responses`, and auto-redaction (`X-Auto-Redact` header or inner `auto_redact: true`) return `400 Bad Request`. Model aliases return `400 Bad Request` on `/v1/chat/completions` and `404 Not Found` on exact-name endpoints (`/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations`). Both the Gateway and the model endpoint must support E2EE protocol v4.
 
-For a manual request, use the Ed25519 helper from [Step 3](#step-3-encrypt-your-messages). Add this tool to the request from [Step 4](#step-4-make-the-encrypted-request) using the same fresh reply key as its prompt.
+---
 
-```javascript
-function encryptToolField(value, field) {
-  return encryptForModel(value, modelPublicKeyHex, clientPublicKeyHex, field);
-}
+## Replay, Freshness, and Verification
 
-const schema = {
-  type: 'object',
-  properties: { city: { type: 'string' } },
-  required: ['city'],
-};
-const tool = {
-  type: 'function',
-  function: {
-    name: encryptToolField('get_weather', 'tools[].function.name'),
-    description: encryptToolField('Get the weather in a city', 'tools[].function.description'),
-    parameters: encryptToolField(JSON.stringify(schema), 'tools[].function.parameters'),
-  },
-};
-```
-
-After decrypting a tool call, encrypt its name and arguments again with the next request's reply key and the message labels `messages[].tool_calls[].function.name` and `messages[].tool_calls[].function.arguments`. Use `messages[].content` for the tool result you send back.
-
-## Important Notes
-
-### Supported Endpoints
-
-The Inference SDK supports field-level E2EE for `POST /v1/chat/completions`. For raw HTTP clients, the [proxy protocol](https://github.com/nearai/inference-proxy/blob/97b1203e529cad97ba7289f2592a0b63dc41f26f/docs/e2ee.md#field-policy) documents support for additional endpoints. Both the Gateway and the model endpoint must support E2EE protocol v3.
-
-### Message Format
-
-- Encrypted message content must be hex-encoded
-- The `content`, `reasoning_content`, and `reasoning` fields in responses can be hex-encoded encrypted data
-- Each streaming chunk's content is independently encrypted
-
-### Verification
-
-Before using a model public key for encryption, verify the attestation report and its fresh client nonce against hardware attestation. For a gateway response, verify every returned model-attestation candidate and choose a key only from reports accepted by your policy. See [Verification](/cloud/verification) for the Gateway verification flow.
+- Requests must carry a `client_unix_secs` timestamp within `+/- 300 s` of proxy time.
+- Each proxy process atomically deduplicates `(canonical_reply_public_key, request_nonce_16)` for `660 s` (failing closed under capacity without evicting live entries) and rejects replays with HTTP `400` (`error.code = "e2ee_replay"`). Nonces are released only on guaranteed pre-execution refusals (validation errors, upstream connect refusals, or pre-execution `429`/`503` backpressure), never on ambiguous post-dispatch failures. Replay deduplication is enforced per proxy process.
+- Unsupported options (`return_token_ids`, `return_prompt_text`, or any non-null `prompt_logprobs`) return `400 Bad Request`.
+- Before encrypting to a model public key, verify the attestation report and its fresh client nonce against hardware attestation. For a gateway response, verify every returned model-attestation candidate and select a key only from reports accepted by your policy. See [Verification](/cloud/verification).
 
 ---
 
@@ -331,8 +548,24 @@ const client = new InferenceClient({
 
 ---
 
+## Legacy: Field-Level E2EE (v3)
+
+<Accordion title="Field-level encryption in E2EE v3">
+  E2EE protocol v3 (`X-Encryption-Version: 3`) remains supported for v3-only endpoints. Starting in SDK `0.4.0` (Go `go/v0.4.0`), enabling E2EE defaults to v4; explicitly pass `e2eeVersion: 3` (JavaScript), `e2ee_version=3` (Python), `E2EEVersion: nearai.E2EEVersion3` (Go), or `e2ee_version: E2eeVersion::V3` (Rust) when targeting a v3-only endpoint.
+
+  Each encrypted request field uses a separate ephemeral key and nonce with AAD:
+
+  ```text
+  UTF8("nearai-e2ee-request-v3") || suite_id || canonical_reply_public_key || 0x00 || UTF8(field_label)
+  ```
+
+  For example, message contents use `messages[].content`, tool schemas use `tools[].function.parameters` (JSON-serialized), and responses use the validated reply key with empty AAD. See the [Version 3 section of the wire protocol](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#version-3) for the complete field-label table and compatibility notes.
+</Accordion>
+
+---
+
 ## See Also
 
-- [Private Inference](/cloud/private-inference) — How TEE isolation protects your data
-- [Verification](/cloud/verification) — Verify NEAR AI Cloud Gateway requests
-- [Verification Policy](/cloud/verification/reference/verification-policy) — Define the evidence your application requires
+- [Private Inference](/cloud/private-inference): How TEE isolation protects your data
+- [Verification](/cloud/verification): Verify NEAR AI Cloud Gateway requests
+- [Verification Policy](/cloud/verification/reference/verification-policy): Define the evidence your application requires
