@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get("OPENAPI_URL", "https://cloud-api.near.ai/api-docs/openapi.json")
 SPEC = "api-reference/openapi.json"
 TAG_ORDER = [  # unlisted tags are appended alphabetically
-    "Chat", "Responses", "Models", "Images", "Audio", "Rerank", "Score",
+    "Chat", "Responses", "Models", "Images", "Audio", "Rerank", "Score", "Decisions",
     "Privacy", "Attestation", "Users", "Organizations",
     "Organization Members", "Invitations", "Workspaces", "Usage", "Reporting",
     "Billing", "Staking Farm", "Services", "Health", "Feature Requests",
@@ -31,7 +31,7 @@ EXCLUDED_OPERATIONS = {
 }
 # Administrative and internal operations are not part of the published reference.
 EXCLUDED_PATH_PREFIXES = ("/v1/admin/", "/v1/internal/")
-EXCLUDED_PATHS = {"/v1/check_api_key", "/v1/systemone"}
+EXCLUDED_PATHS = {"/v1/check_api_key"}
 
 # `--cloud-platform` mode: build the Cloud Platform API tab from the cloud-platform
 # public spec file, read from the local path in CP_SPEC_FILE (never fetched).
@@ -73,6 +73,10 @@ if stateless_request:
     store["description"] = (
         "Must be `false` or `null` when supplied; omitted or `null` is normalized to `false`."
     )
+# The upstream operation has no summary; Mintlify derives the page title and slug from it.
+decision_op = None if CLOUD_PLATFORM else spec["paths"].get("/v1/systemone", {}).get("post")
+if decision_op is not None and not decision_op.get("summary"):
+    decision_op["summary"] = "Create a decision"
 if not CLOUD_PLATFORM:
     spec["servers"] = [{"url": "https://cloud-api.near.ai", "description": "NEAR AI Cloud"}]
 

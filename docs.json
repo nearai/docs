@@ -218,6 +218,12 @@
             ]
           },
           {
+            "group": "Decisions",
+            "pages": [
+              "POST /v1/systemone"
+            ]
+          },
+          {
             "group": "Privacy",
             "pages": [
               "POST /v1/privacy/classify",
