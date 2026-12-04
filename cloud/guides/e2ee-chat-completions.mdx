@@ -50,7 +50,7 @@ sequenceDiagram
 
 ## Encryption Protocol
 
-The SDK uses E2EE protocol v3 for both Ed25519 and ECDSA. The client generates a fresh reply key pair for each request. When encrypting each field, it supplies the reply public key and the field's protocol label as additional authenticated data (AAD). The model proxy checks both before processing the field.
+The SDK defaults to E2EE protocol v3 for both Ed25519 and ECDSA. The client generates a fresh reply key pair for each request. When encrypting each field, it supplies the reply public key and the field's protocol label as additional authenticated data (AAD). The model proxy checks both before processing the field.
 
 | Signing algorithm | Suite ID | Reply public key used in AAD | Key exchange and encryption |
 | --- | --- | --- | --- |
@@ -89,6 +89,41 @@ console.log(completion.choices[0]?.message.content);
 ```
 
 The [Python](/cloud/inference-sdk/python#e2ee), [Rust](/cloud/inference-sdk/rust#e2ee), and [Go](/cloud/inference-sdk/go#e2ee) SDKs also support this flow.
+
+## E2EE v4 with ephemeral model keys
+
+E2EE v4 encrypts and authenticates the whole Chat Completions request body
+inside one envelope and supports both JSON and streamed replies. On compatible
+NEAR model deployments, you can require a model key that lives in memory for one
+serving process. The model rotates the key on restart. Unless you opt in, E2EE
+uses the default model key.
+
+Enable E2EE v4 and the ephemeral mode together. This mode requires Ed25519.
+
+| SDK | Client settings |
+| --- | --- |
+| [JavaScript](/cloud/inference-sdk/javascript) | `e2ee: true`, `e2eeVersion: 4`, `modelKeyMode: 'ephemeral'` |
+| [Python](/cloud/inference-sdk/python) | `e2ee=True`, `e2ee_version=4`, `model_key_mode='ephemeral'` |
+| [Rust](/cloud/inference-sdk/rust) | `e2ee: true`, `e2ee_version: E2eeVersion::V4`, `ephemeral_model_key: true` |
+| [Go](/cloud/inference-sdk/go) | `E2EE: true`, `E2EEVersion: nearai.E2EEVersion4`, `ModelKeyMode: "ephemeral"` |
+
+Use the canonical model ID. Before sending a prompt, the SDK checks that the
+quote binds the model ID, original attestation nonce, and ephemeral signer. It
+pins that public key for the Chat Completions request. The gateway does not
+substitute a default key if the requested key is unavailable.
+
+If the service returns HTTP 409 with `error.code = "stale_model_key"`, the SDK
+removes the stale attestation from its cache. A new caller-initiated request
+fetches fresh evidence. The SDK does not repeat the failed inference request
+automatically.
+
+Verify the model-signed receipt after consuming the response, including the
+entire stream if applicable. The SDK verifies the receipt against the original
+attestation it cached for that request. The new key after a restart cannot verify
+a receipt signed by the old key. This mode limits the lifetime of the model key
+and does not provide per-request forward secrecy.
+
+To implement the protocol directly, see the [ephemeral model key wire contract](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#ephemeral-model-key-mode).
 
 ## Step-by-Step Guide
 

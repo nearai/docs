@@ -152,6 +152,9 @@ console.log("Verified signer:", verified.signatureKind);
 
 End-to-end encryption is disabled by default. Set `e2ee: true` to encrypt supported Chat fields to a verified NEAR model key and decrypt the response automatically. The SDK uses encryption protocol v3 with Ed25519 (default) or ECDSA. Leave E2EE disabled for other models and APIs.
 
+For process-scoped model keys with E2EE v4, see
+[E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).
+
 ## Verification
 
 `InferenceClient` verifies the Gateway before sending your API key. For supported NEAR models it also verifies every returned model report, even when E2EE is disabled. Call `verifyResponse()` after a completion to check the signature against the exact request and response bytes captured by the client.
