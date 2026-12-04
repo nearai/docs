@@ -157,7 +157,7 @@ asyncio.run(main())
 
 ## E2EE
 
-End-to-end encryption is disabled by default. `e2ee=True` encrypts Chat requests to a verified model key and decrypts the response automatically. By default the SDK uses encryption protocol v3 with Ed25519 (default) or ECDSA; pass `e2ee_version=4` to opt into whole-body Padme-padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) with authenticated stream termination. For manual v4 requests across all supported endpoints, use `prepare_e2ee_v4_request()`.
+End-to-end encryption is disabled by default. `e2ee=True` encrypts Chat requests to a verified model key and decrypts the response automatically. Starting in `nearai-inference-sdk` `0.4.0`, enabling E2EE defaults to whole-body Padme-padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) with Ed25519 (default) or ECDSA and authenticated stream termination; pass `e2ee_version=3` explicitly when targeting a v3-only endpoint. For manual v4 requests across all supported endpoints, use `prepare_e2ee_v4_request()`.
 
 E2EE requires a NEAR vLLM model with attestation enabled. Other providers use Gateway-only verification; set `e2ee=False` for those models.
 

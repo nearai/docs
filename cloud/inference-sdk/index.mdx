@@ -58,7 +58,7 @@ Choose the API listed on your model's page in the [model catalog](/cloud/models)
 
 ## E2EE
 
-End-to-end encryption (E2EE) is off by default. Enable it for Chat Completions with a supported NEAR TEE model. By default the SDK uses field-level [E2EE protocol v3](/cloud/guides/e2ee-chat-completions#encryption-protocol); opt into whole-body padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) via `e2eeVersion: 4` (JavaScript), `e2ee_version=4` (Python), `E2EEVersion: nearai.E2EEVersion4` (Go), or `e2ee_version: E2eeVersion::V4` (Rust). Manual v4 request/response helpers are also exported for `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations` (plus `/v1/completions` on direct proxy connections).
+End-to-end encryption (E2EE) is off by default. Enable it for Chat Completions with a supported NEAR TEE model. Starting in SDK `0.4.0` (Go `go/v0.4.0`), enabling E2EE selects whole-body padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) by default; callers targeting a v3-only endpoint must explicitly select field-level [E2EE protocol v3](/cloud/guides/e2ee-chat-completions#encryption-protocol) via `e2eeVersion: 3` (JavaScript), `e2ee_version=3` (Python), `E2EEVersion: nearai.E2EEVersion3` (Go), or `e2ee_version: E2eeVersion::V3` (Rust). Manual v4 request/response helpers are also exported for `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations` (plus `/v1/completions` on direct proxy connections).
 
 ## Verification
 

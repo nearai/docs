@@ -52,8 +52,8 @@ sequenceDiagram
 
 NEAR AI Cloud supports two authenticated E2EE protocol versions for both Ed25519 and ECDSA:
 
-- **Version 4 (`X-Encryption-Version: 4`, recommended)**: Wraps the entire request JSON body in a single Padme-padded `encrypted_request` envelope, rejects unknown outer fields, enforces `+/- 300 s` timestamp freshness and replay deduplication, derives a per-execution symmetric response key from the request ECDH shared secret and a fresh 16-byte `response_salt`, encrypts whole JSON responses into `encrypted_response` and whole SSE chunks into `encrypted_event`, and authenticates terminal SSE state with `encrypted_end` or `encrypted_abort` before `data: [DONE]`.
-- **Version 3 (`X-Encryption-Version: 3`, current SDK default)**: Encrypts individual request and response fields: request fields use per-field AAD bound to the reply public key, while responses are encrypted to the reply public key with empty AAD. Legacy v3 remains supported while gateways and model deployments roll out v4.
+- **Version 4 (`X-Encryption-Version: 4`, default in SDK `0.4.0+`)**: Wraps the entire request JSON body in a single Padme-padded `encrypted_request` envelope, rejects unknown outer fields, enforces `+/- 300 s` timestamp freshness and replay deduplication, derives a per-execution symmetric response key from the request ECDH shared secret and a fresh 16-byte `response_salt`, encrypts whole JSON responses into `encrypted_response` and whole SSE chunks into `encrypted_event`, and authenticates terminal SSE state with `encrypted_end` or `encrypted_abort` before `data: [DONE]`.
+- **Version 3 (`X-Encryption-Version: 3`, legacy opt-in)**: Encrypts individual request and response fields: request fields use per-field AAD bound to the reply public key, while responses are encrypted to the reply public key with empty AAD. Legacy v3 remains supported for v3-only endpoints and pre-`0.4.0` SDK releases.
 
 Both versions share the same cryptographic suites:
 
@@ -147,7 +147,7 @@ See the [wire protocol specification](https://github.com/nearai/inference-proxy/
 
 ## Quick Start
 
-Set `e2ee: true` and `e2eeVersion: 4` on the [JavaScript client](/cloud/inference-sdk/javascript). It verifies the model key, encrypts the full request body with Padme padding, verifies the authenticated response sequence and terminal frame, and decrypts the reply. Verify the response signature before using the answer.
+Install `@nearai/inference-sdk` `0.4.0` or later and set `e2ee: true` on the [JavaScript client](/cloud/inference-sdk/javascript). Chat E2EE remains opt-in; starting in `0.4.0`, enabling it selects E2EE v4 by default, verifying the model key, encrypting the full request body with Padme padding, authenticating the response sequence and terminal frame, and decrypting the reply. Verify the response signature before using the answer.
 
 ```javascript
 import { InferenceClient } from '@nearai/inference-sdk/node';
@@ -155,7 +155,7 @@ import { InferenceClient } from '@nearai/inference-sdk/node';
 const apiKey = process.env.NEARAI_API_KEY;
 if (!apiKey) throw new Error('NEARAI_API_KEY is required');
 
-const client = new InferenceClient({ apiKey, e2ee: true, e2eeVersion: 4 });
+const client = new InferenceClient({ apiKey, e2ee: true });
 const completion = await client.chat.completions.create({
   model: 'z-ai/glm-5.3-flash',
   messages: [{ role: 'user', content: 'What is the capital of France?' }],
@@ -168,14 +168,14 @@ if (receipt.signatureKind !== 'provider_tee') {
 console.log(completion.choices[0]?.message.content);
 ```
 
-The [Python](/cloud/inference-sdk/python#e2ee) (`e2ee_version=4`), [Rust](/cloud/inference-sdk/rust#e2ee) (`e2ee_version: E2eeVersion::V4`), and [Go](/cloud/inference-sdk/go#e2ee) (`E2EEVersion: nearai.E2EEVersion4`) SDKs also support this flow. Omit the version option to use the current SDK default (`3`).
+The [Python](/cloud/inference-sdk/python#e2ee) (`e2ee=True`), [Rust](/cloud/inference-sdk/rust#e2ee) (`e2ee: true`), and [Go](/cloud/inference-sdk/go#e2ee) (`E2EE: true`) SDKs (`0.4.0+`, Go module `go/v0.4.0+`) also default to E2EE v4 when encryption is enabled. Callers targeting a v3-only endpoint must explicitly select v3 (`e2eeVersion: 3` in JavaScript, `e2ee_version=3` in Python, `E2EEVersion: nearai.E2EEVersion3` in Go, or `e2ee_version: E2eeVersion::V3` in Rust).
 
 ## Step-by-Step Guide
 
-For the manual JavaScript walkthrough below, install the SDK alongside pinned Noble cryptography packages matching the subpath imports used in Steps 2-5:
+For the manual JavaScript walkthrough below, install `@nearai/inference-sdk` `0.4.0+` alongside pinned Noble cryptography packages matching the subpath imports used in Steps 2-5:
 
 ```bash
-npm install @nearai/inference-sdk @noble/curves@2.4.0 @noble/hashes@2.4.0 @noble/ciphers@1.3.0
+npm install @nearai/inference-sdk@^0.4.0 @noble/curves@2.4.0 @noble/hashes@2.4.0 @noble/ciphers@1.3.0
 ```
 
 ### Step 1: Get the Model's Public Key
@@ -542,7 +542,6 @@ Set `signingAlgo: 'ecdsa'` with E2EE enabled to use secp256k1 ECDH, HKDF-SHA256,
 const client = new InferenceClient({
   apiKey: process.env.NEARAI_API_KEY,
   e2ee: true,
-  e2eeVersion: 4,
   signingAlgo: 'ecdsa',
 });
 ```
@@ -552,7 +551,7 @@ const client = new InferenceClient({
 ## Legacy: Field-Level E2EE (v3)
 
 <Accordion title="Field-level encryption in E2EE v3">
-  E2EE protocol v3 (`X-Encryption-Version: 3`) remains supported and is the current default when `e2ee: true` is set without `e2eeVersion: 4`.
+  E2EE protocol v3 (`X-Encryption-Version: 3`) remains supported for v3-only endpoints. Starting in SDK `0.4.0` (Go `go/v0.4.0`), enabling E2EE defaults to v4; explicitly pass `e2eeVersion: 3` (JavaScript), `e2ee_version=3` (Python), `E2EEVersion: nearai.E2EEVersion3` (Go), or `e2ee_version: E2eeVersion::V3` (Rust) when targeting a v3-only endpoint.
 
   Each encrypted request field uses a separate ephemeral key and nonce with AAD:
 
