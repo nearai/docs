@@ -1,0 +1,27 @@
+---
+title: "Cloud Platform API"
+sidebarTitle: "Overview"
+description: "REST API for accounts, organizations, workspaces, API keys, members, usage and billing on NEAR AI Cloud"
+icon: "cloud"
+---
+
+The Cloud Platform API manages your NEAR AI Cloud account: organizations, workspaces, API keys, members, invitations, usage and billing. Inference (chat completions, responses, images and the like) is served by the [NEAR AI Cloud API](/api-reference/introduction).
+
+```text
+https://cloud-platform.near.ai
+```
+
+For a walkthrough that signs in from a script and calls these endpoints, see [Manage your account with the Cloud Platform API](/cloud/guides/cloud-platform-management). If you are moving existing scripts, see the [migration guide](/cloud/guides/cloud-platform-migration).
+
+## Authentication
+
+Send `Authorization: Bearer <credential>` with every request that needs one.
+
+| Credential | Prefix | Use for |
+| --- | --- | --- |
+| **Session access token** | none | Almost every endpoint. Get one by signing in, or by refreshing with a refresh token. |
+| **Refresh token** | `rt_` | Getting a new access token, and signing out. |
+| **Reporting token** | `rpt-` | Read-only usage reporting. |
+| **API key** | `sk-` | Looking up the cost of individual requests with `POST /v1/billing/costs`. |
+
+Tokens issued by another NEAR AI service are not accepted here. Each endpoint page lists which credentials it accepts under **Authorizations**.
