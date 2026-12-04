@@ -363,10 +363,20 @@
           {
             "group": "Credits",
             "pages": [
+              "POST /v1/organizations/{org_id}/credentials",
+              "DELETE /v1/organizations/{org_id}/credentials/{id}",
               "POST /v1/organizations/{org_id}/credit/transfer",
               "GET /v1/organizations/{org_id}/credit/transfer/capacity",
               "GET /v1/organizations/{org_id}/credit/transfers",
               "GET /v1/organizations/{org_id}/credit/transfers/{id}"
+            ]
+          },
+          {
+            "group": "Organization credentials",
+            "pages": [
+              "GET /v1/organizations/{org_id}/credentials",
+              "PUT /v1/organizations/{org_id}/credentials/{id}",
+              "POST /v1/organizations/{org_id}/credentials/{id}/rotate"
             ]
           }
         ]
@@ -501,6 +511,16 @@
               "POST /v1/organizations/{org_id}/staking/farm/bind",
               "POST /v1/organizations/{org_id}/staking/farm/sync",
               "GET /v1/staking/farm/config"
+            ]
+          },
+          {
+            "group": "Organization credentials",
+            "pages": [
+              "GET /v1/organizations/{org_id}/credentials",
+              "POST /v1/organizations/{org_id}/credentials",
+              "DELETE /v1/organizations/{org_id}/credentials/{id}",
+              "PUT /v1/organizations/{org_id}/credentials/{id}",
+              "POST /v1/organizations/{org_id}/credentials/{id}/rotate"
             ]
           },
           {

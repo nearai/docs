@@ -1701,6 +1701,237 @@
         ]
       }
     },
+    "/v1/organizations/{org_id}/credentials": {
+      "get": {
+        "tags": [
+          "Organization credentials"
+        ],
+        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "operationId": "list_credentials",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "description": "Organization",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Credential configurations, lifetime usage and audit; no secrets",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "session_token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Credits"
+        ],
+        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "operationId": "create_credential",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "description": "Organization",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized credit operation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "session_token": []
+          }
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/credentials/{id}": {
+      "put": {
+        "tags": [
+          "Organization credentials"
+        ],
+        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "operationId": "update_credential",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "description": "Organization",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Credential",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Replace configuration; lifetime usage is preserved",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "session_token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Credits"
+        ],
+        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "operationId": "revoke_credential",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "description": "Organization",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Record ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized credit operation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "session_token": []
+          }
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/credentials/{id}/rotate": {
+      "post": {
+        "tags": [
+          "Organization credentials"
+        ],
+        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "operationId": "rotate_credential",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "description": "Organization",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Credential",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "New secret shown once; old secret immediately invalid; budget unchanged",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "session_token": []
+          }
+        ]
+      }
+    },
     "/v1/organizations/{org_id}/credit/transfer": {
       "post": {
         "tags": [
@@ -8319,6 +8550,57 @@
           }
         }
       },
+      "CredentialConstraintsSchema": {
+        "type": "object",
+        "properties": {
+          "credits:transfer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransferConstraintsSchema"
+              }
+            ]
+          }
+        }
+      },
+      "CredentialRequestSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "permissions",
+          "expires_at"
+        ],
+        "properties": {
+          "constraints": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CredentialConstraintsSchema"
+              }
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Future timestamp no more than 366 days away."
+          },
+          "name": {
+            "type": "string",
+            "description": "Nonempty display name, at most 200 UTF-8 bytes."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Explicit supported permissions: credits:read and/or credits:transfer."
+          }
+        }
+      },
       "CreditAllocation": {
         "type": "object",
         "description": "Immutable portion of a usage charge paid by one credit type.",
@@ -12172,6 +12454,50 @@
           },
           "word": {
             "type": "string"
+          }
+        }
+      },
+      "TransferConstraintsSchema": {
+        "type": "object",
+        "properties": {
+          "allowed_recipient_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Omitted/null permits any recipient; an empty list permits none. At most 1,000 IDs."
+          },
+          "allowed_source_types": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Policy default: payment and staking_farm. Grant requires explicit policy opt-in.\nCredential omission adds no restriction; an empty list permits no sources."
+          },
+          "max_amount_per_transfer": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Integer nano-USD. Omitted/null means no additional ceiling; zero blocks sends.",
+            "minimum": 0
+          },
+          "max_total_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Lifetime nano-USD budget. Rotation and configuration updates never reset usage.",
+            "minimum": 0
           }
         }
       },
