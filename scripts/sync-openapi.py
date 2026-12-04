@@ -43,7 +43,7 @@ CP_INTRO = "api-reference/cloud-platform/introduction"
 CP_TAG_ORDER = [  # unlisted tags are appended alphabetically
     "Authentication", "Account", "Organizations", "Members", "Invitations",
     "Workspaces", "API keys", "Usage", "Billing", "Reporting tokens", "Services",
-    "Staking Farm", "Organization credentials", "Credits",
+    "Staking Farm", "Credits",
 ]
 
 os.chdir(ROOT)
@@ -112,6 +112,8 @@ with open(SPEC, "w") as f:
 
 by_tag = {}
 for path, ops in spec["paths"].items():
+    if path == "/v1/organizations/{org_id}/credentials" or path.startswith("/v1/organizations/{org_id}/credentials/"):
+        continue
     for method, op in ops.items():
         if method in HTTP_METHODS and not op.get("x-hidden"):
             by_tag.setdefault((op.get("tags") or ["Other"])[0], []).append(f"{method.upper()} {path}")
