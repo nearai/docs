@@ -161,6 +161,9 @@ End-to-end encryption is disabled by default. `e2ee=True` encrypts Chat requests
 
 E2EE requires a NEAR vLLM model with attestation enabled. Other providers use Gateway-only verification; set `e2ee=False` for those models.
 
+For process-scoped model keys with E2EE v4, see
+[E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).
+
 ## Verification
 
 The client verifies the Gateway before sending your API key. It pins subsequent requests, including model evidence and signature lookups, to the verified Gateway TLS identity by default. For supported NEAR TEE models it also verifies every returned model report before sending Chat, even when E2EE is disabled.

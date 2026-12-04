@@ -138,8 +138,8 @@ Outer HTTP JSON envelopes carry only minimal routing/billing metadata (`id`, `ob
 
 Payload encryption protects the plaintext request and response bodies from the gateway, but it does not hide everything:
 
-- **Visible metadata and traffic analysis**: The gateway still observes routing metadata (`model`, `stream`, `X-Model-Pub-Key`, `X-Client-Pub-Key`), Padme-padded ciphertext sizes, request and chunk timing, and the allowlisted plaintext response metadata (`id`, `object`, `created`, `model`, `service_tier`, `usage`).
-- **Key lifetime and forward secrecy**: Requests encrypt to a long-lived model TEE keypair. Compromise of that model private key would expose past ciphertexts captured by an observer.
+- **Visible metadata and traffic analysis**: The gateway still observes routing metadata (`model`, `stream`, `X-Model-Pub-Key`, `X-Client-Pub-Key`, and `X-Key-Mode` when present), Padme-padded ciphertext sizes, request and chunk timing, and the allowlisted plaintext response metadata (`id`, `object`, `created`, `model`, `service_tier`, `usage`).
+- **Key lifetime and forward secrecy**: Compromise of the default long-lived model private key can expose captured v4 requests encrypted to that key and their corresponding encrypted responses. With opt-in ephemeral model keys, compromise of a process key can expose captured v4 requests and their corresponding encrypted responses from that process key's lifetime. The mode does not provide per-request forward secrecy.
 - **Replay-protection scope**: Replay deduplication is maintained in memory per proxy process (`660 s` window) and does not span separate proxy replicas or process restarts.
 - **Prefix-cache isolation**: Engine prompt-prefix caching (`cache_salt`) is partitioned separately from payload encryption. Gateway-routed v4 chat traffic is partitioned per organization and domain-separated from plaintext/v3 namespaces by default; clients requiring KV-cache timing isolation independent of the gateway should pass a per-session secret `cache_salt` inside the encrypted inner request body.
 
@@ -169,6 +169,50 @@ console.log(completion.choices[0]?.message.content);
 ```
 
 The [Python](/cloud/inference-sdk/python#e2ee) (`e2ee=True`), [Rust](/cloud/inference-sdk/rust#e2ee) (`e2ee: true`), and [Go](/cloud/inference-sdk/go#e2ee) (`E2EE: true`) SDKs (`0.4.0+`, Go module `go/v0.4.0+`) also default to E2EE v4 when encryption is enabled. Callers targeting a v3-only endpoint must explicitly select v3 (`e2eeVersion: 3` in JavaScript, `e2ee_version=3` in Python, `E2EEVersion: nearai.E2EEVersion3` in Go, or `e2ee_version: E2eeVersion::V3` in Rust).
+
+## E2EE v4 with ephemeral model keys
+
+E2EE v4 encrypts and authenticates the inner Chat Completions request in a
+single envelope and supports both JSON and streamed replies. The gateway can
+still see the outer `model` and `stream` fields and the public-key and
+`X-Key-Mode` headers. See [Privacy Boundaries](#privacy-boundaries) for the
+visible metadata.
+
+On compatible NEAR models, you can require a key that lives in memory for one
+serving process and rotates on restart. An Ed25519 signer supplies the derived
+X25519 request key. An ECDSA signer uses its attested secp256k1 key for request
+decryption. The selected signer signs the receipt, and each execution derives
+a separate symmetric key to encrypt its reply.
+
+Enable E2EE v4 and the ephemeral mode together. Choose the signing algorithm
+offered by the model. Ed25519 is the default. To use ECDSA, set
+`signingAlgo: 'ecdsa'` in JavaScript, `signing_algo='ecdsa'` in Python,
+`signing_algo: SigningAlgo::Ecdsa` in Rust, or `SigningAlgo: nearai.ECDSA` in Go.
+
+| SDK | Client settings |
+| --- | --- |
+| [JavaScript](/cloud/inference-sdk/javascript) | `e2ee: true`, `e2eeVersion: 4`, `modelKeyMode: 'ephemeral'` |
+| [Python](/cloud/inference-sdk/python) | `e2ee=True`, `e2ee_version=4`, `model_key_mode='ephemeral'` |
+| [Rust](/cloud/inference-sdk/rust) | `e2ee: true`, `e2ee_version: E2eeVersion::V4`, `ephemeral_model_key: true` |
+| [Go](/cloud/inference-sdk/go) | `E2EE: true`, `E2EEVersion: nearai.E2EEVersion4`, `ModelKeyMode: "ephemeral"` |
+
+Use the canonical model ID. Before sending a prompt, the SDK checks that the
+quote binds the model ID, original attestation nonce, and exact encryption public key. It
+pins that public key for the Chat Completions request. The gateway does not
+substitute a default key if the requested key is unavailable.
+
+If the service returns HTTP 409 with `error.code = "stale_model_key"`,
+`error.key_fingerprint` identifies the submitted public key by its SHA-256
+digest. The SDK removes the stale attestation from its cache. A new
+caller-initiated request fetches fresh evidence. The high-level Go and Rust
+Chat helpers expose this case as `api.stale_model_key`.
+
+Verify the model-signed receipt after consuming the response, including the
+entire stream if applicable. The SDK verifies the receipt against the original
+attestation it cached for that request. Keep that evidence if you need to verify
+the receipt after the serving process restarts.
+
+To implement the protocol directly, see the [ephemeral model key wire contract](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#ephemeral-model-key-mode).
 
 ## Step-by-Step Guide
 
