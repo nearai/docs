@@ -4,7 +4,7 @@
   "name": "NEAR AI",
   "description": "Documentation for NEAR AI Cloud: private, verifiable AI inference in Trusted Execution Environments through an OpenAI-compatible API.",
   "banner": {
-    "content": "Direct endpoint support ends December 6, 2026. [Move to the Gateway](/cloud/guides/direct-to-gateway).",
+    "content": "Direct endpoint support ends December 18, 2026. [Move to the Gateway](/cloud/guides/direct-to-gateway).",
     "dismissible": true
   },
   "colors": {
