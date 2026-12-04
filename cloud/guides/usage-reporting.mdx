@@ -8,10 +8,12 @@ Use the Usage Reporting API when you need automated, read-only usage and cost re
 
 ## Reporting Tokens
 
+The reporting and usage endpoints are served by `https://cloud-platform.near.ai`, not `https://cloud-api.near.ai`.
+
 Organization owners and admins can create reporting tokens with the management API. Use your user access token for management calls:
 
 ```bash
-curl https://cloud-api.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/reporting-tokens \
+curl https://cloud-platform.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/reporting-tokens \
   -X POST \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
@@ -41,7 +43,7 @@ The create response returns the reporting token once:
 Store the token securely after creation. List calls show only non-secret metadata:
 
 ```bash
-curl https://cloud-api.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/reporting-tokens \
+curl https://cloud-platform.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/reporting-tokens \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
@@ -50,7 +52,7 @@ curl https://cloud-api.near.ai/v1/organizations/11111111-1111-4111-8111-11111111
 Revoke a token when an integration no longer needs it:
 
 ```bash
-curl https://cloud-api.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/reporting-tokens/22222222-2222-4222-8222-222222222222 \
+curl https://cloud-platform.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/reporting-tokens/22222222-2222-4222-8222-222222222222 \
   -X DELETE \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
@@ -70,7 +72,7 @@ Reporting tokens are scoped to exactly one organization and the `usage:read` sco
 `GET /v1/organizations/{org_id}/usage/export` returns cursor-paginated usage rows ordered by newest first.
 
 ```bash
-curl "https://cloud-api.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/usage/export?start_time=2026-07-01T00:00:00Z&end_time=2026-07-09T00:00:00Z&source=all&limit=2" \
+curl "https://cloud-platform.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/usage/export?start_time=2026-07-01T00:00:00Z&end_time=2026-07-09T00:00:00Z&source=all&limit=2" \
   -H "Authorization: Bearer rpt-0123456789abcdef0123456789abcdef"
 ```
 
@@ -124,7 +126,7 @@ Pass `next_cursor` as `cursor` to fetch the next page. Cursors are opaque and UR
 `GET /v1/organizations/{org_id}/usage/summary` returns totals and standard breakdowns for the same filters.
 
 ```bash
-curl "https://cloud-api.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/usage/summary?start_time=2026-07-01T00:00:00Z&end_time=2026-07-09T00:00:00Z&source=all" \
+curl "https://cloud-platform.near.ai/v1/organizations/11111111-1111-4111-8111-111111111111/usage/summary?start_time=2026-07-01T00:00:00Z&end_time=2026-07-09T00:00:00Z&source=all" \
   -H "Authorization: Bearer rpt-0123456789abcdef0123456789abcdef"
 ```
 
@@ -260,10 +262,10 @@ inference-id: 02958e3f-c812-57a3-b6e7-387dd0aba823
 
 Do not use the `x-request-id` response header: it is a transport correlation ID for support and debugging, matches no usage record, and `/v1/billing/costs` reports `costNanoUsd: 0` for it. The `inference-id` value is deterministic — UUIDv5 of the response body `id` in the DNS namespace — so it can also be recomputed later from stored responses (in Python: `uuid.uuid5(uuid.NAMESPACE_DNS, body_id)`).
 
-Query costs for up to 10,000 request IDs at a time:
+Query costs for up to 10,000 request IDs at a time. This endpoint is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` will be removed on 2026-12-07 (see the [Cloud Platform migration guide](/cloud/guides/cloud-platform-migration)):
 
 ```bash
-curl https://cloud-api.near.ai/v1/billing/costs \
+curl https://cloud-platform.near.ai/v1/billing/costs \
   -X POST \
   -H "Authorization: Bearer $NEAR_AI_API_KEY" \
   -H "Content-Type: application/json" \
