@@ -200,6 +200,213 @@
         ],
         "type": "object"
       },
+      "BindRequest": {
+        "oneOf": [
+          {
+            "properties": {
+              "near_account_id": {
+                "type": "string"
+              },
+              "phase": {
+                "enum": [
+                  "prepare"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "near_account_id",
+              "phase"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "acknowledged_terms_version": {
+                "type": "string"
+              },
+              "challenge_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "idempotency_key": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "phase": {
+                "enum": [
+                  "confirm"
+                ],
+                "type": "string"
+              },
+              "signed_message": {
+                "$ref": "#/components/schemas/NearSignedMessageJson"
+              }
+            },
+            "required": [
+              "challenge_id",
+              "signed_message",
+              "acknowledged_terms_version",
+              "idempotency_key",
+              "phase"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BindResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BindingChallenge"
+          },
+          {
+            "properties": {
+              "binding_status": {
+                "type": "string"
+              },
+              "phase": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/components/schemas/StakingFarmStateResponse"
+              },
+              "wallet_membership": {
+                "$ref": "#/components/schemas/WalletMembership"
+              }
+            },
+            "required": [
+              "phase",
+              "binding_status",
+              "source",
+              "wallet_membership"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BindingChallenge": {
+        "properties": {
+          "actor_user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "binding_terms_version": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "contract_id": {
+            "type": "string"
+          },
+          "credit_nano_usd_per_reward_unit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "farm_price_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "farm_product_id": {
+            "type": "string"
+          },
+          "near_account_id": {
+            "type": "string"
+          },
+          "network_id": {
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/BindingPayload"
+          },
+          "phase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "challenge_id",
+          "organization_id",
+          "actor_user_id",
+          "near_account_id",
+          "expires_at",
+          "payload",
+          "binding_terms_version",
+          "network_id",
+          "contract_id",
+          "farm_product_id",
+          "credit_nano_usd_per_reward_unit"
+        ],
+        "type": "object"
+      },
+      "BindingPayload": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "nonce": {
+            "description": "The 32-byte NEP-413 nonce. Sign the supplied payload unchanged.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "recipient": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "nonce",
+          "recipient"
+        ],
+        "type": "object"
+      },
+      "CompletedTransfer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TransferCore"
+          },
+          {
+            "properties": {
+              "sender_snapshot": {
+                "items": {
+                  "$ref": "#/components/schemas/CreditSnapshot"
+                },
+                "type": "array"
+              },
+              "staking_evidence": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StakingEvidence"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sender_snapshot"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A completed transfer as its sender receives it from `create`."
+      },
       "CreateApiKeyRequest": {
         "properties": {
           "expires_at": {
@@ -335,6 +542,54 @@
         ],
         "type": "object"
       },
+      "CreateTransferRequest": {
+        "additionalProperties": false,
+        "description": "Single source transfer. Memo and metadata are visible to both parties.",
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "memo": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "payout_program": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient_cumulative": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recipient_organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source_credit_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_organization_id",
+          "source_credit_type"
+        ],
+        "type": "object"
+      },
       "CreateWorkspaceRequest": {
         "description": "Request to create a new workspace",
         "properties": {
@@ -441,6 +696,53 @@
           "consumed",
           "available",
           "currency"
+        ],
+        "type": "object"
+      },
+      "CreditSnapshot": {
+        "description": "One credit line of an organization: what it holds, has sent and can still spend.",
+        "properties": {
+          "available": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "consumed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "credit_type": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "effective_capacity": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "gross_limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transferred_out": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credit_type",
+          "currency",
+          "gross_limit",
+          "transferred_out",
+          "effective_capacity",
+          "consumed",
+          "available"
         ],
         "type": "object"
       },
@@ -561,6 +863,17 @@
           "error"
         ],
         "type": "object"
+      },
+      "HistoryTransfer": {
+        "description": "A transfer as the organization reading it sees it.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SentTransfer"
+          },
+          {
+            "$ref": "#/components/schemas/ReceivedTransfer"
+          }
+        ]
       },
       "InvitationEntry": {
         "description": "One invitation: the invitee's email address and the role offered.",
@@ -986,6 +1299,78 @@
         ],
         "type": "object"
       },
+      "NearSignedMessageJson": {
+        "description": "Signed message from wallet (NEP-413 SignedMessage)",
+        "properties": {
+          "accountId": {
+            "description": "NEAR account ID (e.g., \"alice.near\")",
+            "type": "string"
+          },
+          "publicKey": {
+            "description": "Public key used to sign (e.g., \"ed25519:...\")",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Base64-encoded signature",
+            "type": "string"
+          },
+          "state": {
+            "description": "Optional state for browser wallets",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "publicKey",
+          "signature"
+        ],
+        "type": "object"
+      },
+      "NoOpTransfer": {
+        "description": "A payout program send whose cumulative target was already met: nothing moved.",
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "delivered": {
+            "type": "boolean"
+          },
+          "no_op": {
+            "type": "boolean"
+          },
+          "payout_program": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient_cumulative": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recipient_organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sender_organization_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sender_organization_id",
+          "recipient_organization_id",
+          "recipient_cumulative",
+          "amount",
+          "no_op",
+          "delivered"
+        ],
+        "type": "object"
+      },
       "OAuthErrorResponse": {
         "description": "The error body of the sign-in routes.",
         "properties": {
@@ -1289,6 +1674,54 @@
         ],
         "type": "object"
       },
+      "OrganizationStakingState": {
+        "additionalProperties": {
+          "description": "When bound, the source fields also appear at the top level for compatibility."
+        },
+        "properties": {
+          "binding_status": {
+            "type": "string"
+          },
+          "can_bind": {
+            "type": "boolean"
+          },
+          "can_manage_staking": {
+            "type": "boolean"
+          },
+          "can_sync": {
+            "type": "boolean"
+          },
+          "deletion_blocked": {
+            "type": "boolean"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StakingFarmStateResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "organization_id",
+          "binding_status",
+          "eligible",
+          "can_bind",
+          "can_sync",
+          "can_manage_staking",
+          "deletion_blocked"
+        ],
+        "type": "object"
+      },
       "PatchOrganizationSettingsRequest": {
         "description": "A partial update of organization settings. For each field: omitted leaves the setting\nunchanged, `null` restores its default, and a value sets it.",
         "properties": {
@@ -1383,6 +1816,45 @@
         "required": [
           "id",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "ReceivedTransfer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TransferCore"
+          },
+          {
+            "properties": {
+              "recipient_snapshot": {
+                "$ref": "#/components/schemas/RecipientSnapshot"
+              }
+            },
+            "required": [
+              "recipient_snapshot"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A transfer in the recipient's history: no sender snapshot, staking evidence or key."
+      },
+      "RecipientSnapshot": {
+        "description": "What the recipient's balance became with a transfer.",
+        "properties": {
+          "amount_applied_to_debt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/CreditSnapshot"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "credits",
+          "amount_applied_to_debt"
         ],
         "type": "object"
       },
@@ -1538,6 +2010,25 @@
           "message"
         ],
         "type": "object"
+      },
+      "SentTransfer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CompletedTransfer"
+          },
+          {
+            "properties": {
+              "idempotency_key": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "A transfer in the sender's history: its own snapshot and the idempotency key it used."
       },
       "ServiceListResponse": {
         "description": "Response for the public service list endpoint",
@@ -1725,6 +2216,195 @@
         ],
         "type": "object"
       },
+      "SourceCapacity": {
+        "description": "The most one transfer from a source may carry now.",
+        "properties": {
+          "max_amount_per_transfer": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_credit_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_credit_type",
+          "max_amount_per_transfer"
+        ],
+        "type": "object"
+      },
+      "StakingEvidence": {
+        "description": "Evidence kept with a transfer of `staking_farm` credits.",
+        "properties": {
+          "chain_accrual_cutoff": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "own_earned_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sync_observed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "own_earned_total"
+        ],
+        "type": "object"
+      },
+      "StakingFarmConfigResponse": {
+        "properties": {
+          "contract_id": {
+            "type": "string"
+          },
+          "credit_nano_usd_per_reward_unit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "farm_price_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "farm_product_id": {
+            "type": "string"
+          },
+          "network_id": {
+            "type": "string"
+          },
+          "selected_org_binding_enabled": {
+            "type": "boolean"
+          },
+          "sync_staleness_seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "selected_org_binding_enabled",
+          "network_id",
+          "contract_id",
+          "farm_product_id",
+          "credit_nano_usd_per_reward_unit",
+          "sync_staleness_seconds"
+        ],
+        "type": "object"
+      },
+      "StakingFarmStateResponse": {
+        "properties": {
+          "accumulated_reward_units_24": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active_positions": {},
+          "bound_at": {
+            "type": "string"
+          },
+          "bound_by_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contract_id": {
+            "type": "string"
+          },
+          "credit_nano_usd_per_reward_unit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "farm_credit_nano_usd": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "farm_price_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "farm_product_id": {
+            "type": "string"
+          },
+          "last_sync_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_synced_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_synced_credit_nano_usd": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_synced_reward_units_24": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "near_account_id": {
+            "type": "string"
+          },
+          "network_id": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "pending_reward_units_24": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sync_status": {
+            "type": "string"
+          },
+          "total_earned_reward_units_24": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "organization_id",
+          "bound_at",
+          "near_account_id",
+          "network_id",
+          "contract_id",
+          "farm_product_id",
+          "credit_nano_usd_per_reward_unit",
+          "sync_status",
+          "active_positions"
+        ],
+        "type": "object"
+      },
       "TokenExchangeResponse": {
         "description": "The tokens of a completed sign-in and the account they belong to.",
         "properties": {
@@ -1752,6 +2432,252 @@
           "user"
         ],
         "type": "object"
+      },
+      "TransferCapacity": {
+        "description": "`GET …/credit/transfer/capacity`.",
+        "properties": {
+          "credential_can_transfer": {
+            "type": "boolean"
+          },
+          "credential_constraints": {
+            "$ref": "#/components/schemas/TransferConstraints"
+          },
+          "credential_remaining_budget": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/CreditSnapshot"
+            },
+            "type": "array"
+          },
+          "is_reservation": {
+            "type": "boolean"
+          },
+          "organization_constraints": {
+            "$ref": "#/components/schemas/TransferConstraints"
+          },
+          "organization_remaining_budget": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "own_staking_earned_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recipient_restrictions_apply": {
+            "type": "boolean"
+          },
+          "sender_reconciled": {
+            "type": "boolean"
+          },
+          "sending_enabled": {
+            "type": "boolean"
+          },
+          "sends_remaining_in_window": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCapacity"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "credits",
+          "own_staking_earned_total",
+          "sender_reconciled",
+          "sending_enabled",
+          "credential_can_transfer",
+          "organization_constraints",
+          "credential_constraints",
+          "organization_remaining_budget",
+          "credential_remaining_budget",
+          "sends_remaining_in_window",
+          "sources",
+          "recipient_restrictions_apply",
+          "is_reservation"
+        ],
+        "type": "object"
+      },
+      "TransferConstraints": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_recipient_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "allowed_source_types": {
+            "description": "Allowed sources: payment, staking_farm and grant. Null adds no restriction.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "max_amount_per_transfer": {
+            "description": "Maximum amount in nano-USD (10^-9 USD); null adds no per-transfer limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_total_amount": {
+            "description": "Lifetime transfer budget in nano-USD; null adds no lifetime limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TransferCore": {
+        "description": "The fields every completed transfer carries, whoever reads it.",
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "The stored text, unchanged: parsing it could drop trailing fractional zeros.",
+            "type": "string"
+          },
+          "delivered": {
+            "type": "boolean"
+          },
+          "destination_credit_type": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "memo": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "payout_program": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient_cumulative": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recipient_organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "schema_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sender_organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source_credit_type": {
+            "type": "string"
+          },
+          "source_limit_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender_organization_id",
+          "recipient_organization_id",
+          "source_credit_type",
+          "destination_credit_type",
+          "amount",
+          "memo",
+          "metadata",
+          "created_at",
+          "source_limit_id",
+          "delivered",
+          "schema_version"
+        ],
+        "type": "object"
+      },
+      "TransferCursor": {
+        "description": "Where the next page of the history starts.",
+        "properties": {
+          "before_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "before_time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_time",
+          "before_id"
+        ],
+        "type": "object"
+      },
+      "TransferHistory": {
+        "description": "`GET …/credit/transfers`.",
+        "properties": {
+          "next_cursor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransferCursor"
+              }
+            ]
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryTransfer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "transfers"
+        ],
+        "type": "object"
+      },
+      "TransferOutcome": {
+        "description": "`POST …/credit/transfer`: 201 for a new transfer, 200 for a replay or a no-op.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompletedTransfer"
+          },
+          {
+            "$ref": "#/components/schemas/NoOpTransfer"
+          }
+        ]
       },
       "UpdateApiKeyRequest": {
         "description": "Request to update an API key. Every field is optional; omitted fields are unchanged.",
@@ -2555,6 +3481,26 @@
         ],
         "type": "object"
       },
+      "WalletMembership": {
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "role",
+          "status"
+        ],
+        "type": "object"
+      },
       "WorkspaceResponse": {
         "description": "A workspace.",
         "properties": {
@@ -2605,6 +3551,12 @@
       "api_key": {
         "bearerFormat": "sk-",
         "description": "API key beginning with `sk-`, sent as `Authorization: Bearer <key>`.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "organization_credential": {
+        "bearerFormat": "Organization credential",
+        "description": "Organization credential, sent as `Authorization: Bearer <token>`. Its permissions and constraints limit credit operations.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -2948,6 +3900,9 @@
           },
           {
             "refresh_token": []
+          },
+          {
+            "organization_credential": []
           }
         ],
         "summary": "Revoke the credential you hold",
@@ -3623,6 +4578,484 @@
         "summary": "Update an organization",
         "tags": [
           "Organizations"
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/credit/transfer": {
+      "post": {
+        "description": "Requires an organization owner user access token or an organization credential with credits:transfer. Sending must be enabled for the organization. Amounts are integer nano-USD (10^-9 USD). Choose exactly one mode: a positive amount with an Idempotency-Key header, or a nonnegative recipient_cumulative target with payout_program and no Idempotency-Key. Cumulative mode sends only the difference from the amount already paid to that recipient under the program; a met target is a no-op. Retry a fixed transfer with the same key and identical terms; changed terms return 409. Source types are payment, staking_farm and grant, subject to policy and credential constraints. Memo and metadata are visible to both parties.",
+        "operationId": "create_credit_transfer",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for amount mode (up to 100 characters); omit for cumulative mode.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOutcome"
+                }
+              }
+            },
+            "description": "An idempotent replay or a cumulative target already met."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletedTransfer"
+                }
+              }
+            },
+            "description": "A newly completed credit transfer."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflicting idempotency terms, insufficient capacity or a transfer limit was reached."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Transfer rate limit reached."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "organization_credential": []
+          }
+        ],
+        "summary": "Transfer organization credits",
+        "tags": [
+          "Credits"
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/credit/transfer/capacity": {
+      "get": {
+        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns current balances, budgets, source limits and sending capability in nano-USD. This is a snapshot, not a reservation; a subsequent transfer may be refused if capacity or permissions change.",
+        "operationId": "get_credit_transfer_capacity",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferCapacity"
+                }
+              }
+            },
+            "description": "Current capacity, budgets and sending capabilities."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "organization_credential": []
+          }
+        ],
+        "summary": "Get credit transfer capacity",
+        "tags": [
+          "Credits"
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/credit/transfers": {
+      "get": {
+        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns transfers visible to the organization. Amounts are nano-USD. Send both fields of next_cursor as before_time and before_id to fetch the next page. Incoming records omit the sender snapshot, staking evidence and idempotency key.",
+        "operationId": "list_credit_transfers",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by idempotency key.",
+            "in": "query",
+            "name": "idempotency_key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor timestamp; requires before_id.",
+            "in": "query",
+            "name": "before_time",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor transfer id; requires before_time.",
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Defaults to 50; clamped to 1 through 100.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "incoming or outgoing; omit for both.",
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferHistory"
+                }
+              }
+            },
+            "description": "A page of transfers and its next cursor."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "organization_credential": []
+          }
+        ],
+        "summary": "List credit transfers",
+        "tags": [
+          "Credits"
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/credit/transfers/{id}": {
+      "get": {
+        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns the sender or recipient view of a transfer belonging to this organization. Amounts are nano-USD.",
+        "operationId": "get_credit_transfer",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The resource id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryTransfer"
+                }
+              }
+            },
+            "description": "The transfer as visible to this organization."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "organization_credential": []
+          }
+        ],
+        "summary": "Get a credit transfer",
+        "tags": [
+          "Credits"
         ]
       }
     },
@@ -4751,6 +6184,322 @@
         ]
       }
     },
+    "/v1/organizations/{org_id}/staking/farm": {
+      "get": {
+        "description": "Requires an active organization membership and a user access token. Set include_binding_state=true to receive binding capabilities even when no wallet is bound. When bound, source fields also appear at the top level for compatibility. Credit amounts are in nano-USD; reward-unit strings use 24 decimal places.",
+        "operationId": "get_organization_staking_farm",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Return the unbound capability envelope instead of the legacy missing-source 404.",
+            "in": "query",
+            "name": "include_binding_state",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationStakingState"
+                }
+              }
+            },
+            "description": "Binding capabilities and current staking state."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get organization staking state",
+        "tags": [
+          "Staking Farm"
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/staking/farm/bind": {
+      "post": {
+        "description": "Requires a user access token from an owner or admin of the organization. The binding is permanent. First send phase=prepare with near_account_id. Sign the returned payload using NEP-413, then send phase=confirm with challenge_id, signed_message, acknowledged_terms_version matching binding_terms_version, and a UUID idempotency_key. Confirmation links the wallet and grants its user organization Admin membership, preserving existing owner membership.",
+        "operationId": "bind_organization_staking_farm",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BindResponse"
+                }
+              }
+            },
+            "description": "A signing challenge or the confirmed binding."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Binding is unavailable or the organization or wallet already has a conflicting binding."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many binding attempts."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Bind a staking wallet",
+        "tags": [
+          "Staking Farm"
+        ]
+      }
+    },
+    "/v1/organizations/{org_id}/staking/farm/sync": {
+      "post": {
+        "description": "Requires a user access token from an owner or admin of the organization. Refreshes rewards and credits for the bound wallet. Send no request body. Bind a wallet first when selected_org_binding_enabled is true; otherwise an unbound source can be created only for the NEAR-authenticated user's default organization. Credit amounts are in nano-USD.",
+        "operationId": "sync_organization_staking_farm",
+        "parameters": [
+          {
+            "description": "The organization id.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StakingFarmStateResponse"
+                }
+              }
+            },
+            "description": "The refreshed staking source and credit state."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or the operation is disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The requested resource is unavailable."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A wallet must be bound first, or the binding conflicts."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Sync staking farm credits",
+        "tags": [
+          "Staking Farm"
+        ]
+      }
+    },
     "/v1/organizations/{org_id}/usage/balance": {
       "get": {
         "description": "Returns total spend, the spend limit, the remaining credit and the credit available from each credit source for an organization the signed-in user belongs to. Amounts are integers in nano-USD (10^-9 USD).",
@@ -5725,6 +7474,53 @@
         "summary": "Get a platform service",
         "tags": [
           "Services"
+        ]
+      }
+    },
+    "/v1/staking/farm/config": {
+      "get": {
+        "description": "Requires a user access token. Returns the farm configuration and the conversion from reward units to credits.",
+        "operationId": "get_staking_farm_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StakingFarmConfigResponse"
+                }
+              }
+            },
+            "description": "Farm settings and reward conversion."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credential."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The operation could not be completed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get staking farm configuration",
+        "tags": [
+          "Staking Farm"
         ]
       }
     },

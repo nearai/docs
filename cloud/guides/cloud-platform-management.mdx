@@ -362,6 +362,47 @@ curl -X DELETE https://cloud-platform.near.ai/v1/organizations/$ORG_ID/reporting
 
 The `token` value is shown only in the create response. See the [Usage Reporting API](/cloud/guides/usage-reporting) for how reporting tokens are used.
 
+## Staking farms
+
+Staking farm calls use a **user access token**. Reading organization state requires organization membership; binding and syncing require an organization owner or admin.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/staking/farm/config` | Read the farm configuration and reward-to-credit conversion. |
+| GET | `/v1/organizations/{org_id}/staking/farm?include_binding_state=true` | Read the bound wallet, credit state and binding capabilities. |
+| POST | `/v1/organizations/{org_id}/staking/farm/bind` | Prepare and confirm a wallet binding. |
+| POST | `/v1/organizations/{org_id}/staking/farm/sync` | Refresh rewards and credits for the bound wallet; no request body. |
+
+Call these paths on `https://cloud-platform.near.ai`. The dashboard's `/api/organization/{org_id}/staking/farm` path is a dashboard proxy, not the platform API path.
+
+To bind a wallet, send `phase=prepare` with `near_account_id`. Sign the returned payload unchanged using NEP-413. Then send `phase=confirm` with the challenge id, signed message, acknowledged terms version and a UUID idempotency key. Use the returned `binding_terms_version` as `acknowledged_terms_version`. A confirmed binding is permanent and grants the wallet's user Admin membership in the organization, preserving existing owner membership.
+
+When `selected_org_binding_enabled` is true, bind before syncing. Otherwise, an initial sync can link the NEAR-authenticated user's default organization. A sync that requires a binding returns 409. Credit amounts are integer nano-USD (10^-9 USD); reward-unit strings use 24 decimal places.
+
+## Credit transfers
+
+An organization owner can use a user access token. Automation can use an organization credential: `credits:read` for capacity and history, and `credits:transfer` for sending. Sending must also be enabled for the organization. An ordinary member or organization admin user token does not grant owner access to these operations.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/organizations/{org_id}/credit/transfer/capacity` | Read balances, budgets and transfer limits. |
+| POST | `/v1/organizations/{org_id}/credit/transfer` | Send credits to another organization. |
+| GET | `/v1/organizations/{org_id}/credit/transfers` | List incoming or outgoing transfers. |
+| GET | `/v1/organizations/{org_id}/credit/transfers/{id}` | Read a transfer visible to this organization. |
+
+All amounts are integer nano-USD (10^-9 USD). Transfers name a recipient organization and one source type: `payment`, `staking_farm` or `grant`, subject to organization policy and credential constraints. Capacity is a snapshot, not a reservation.
+
+Choose exactly one transfer mode:
+
+- **Fixed amount:** supply a positive `amount` and an `Idempotency-Key` header of up to 100 characters. Retry with the same key and identical terms. Reusing a key with changed terms returns 409.
+- **Cumulative payout:** supply a nonnegative `recipient_cumulative` and a `payout_program`, omit `amount`, and omit the idempotency header. Only the difference from the amount already paid to that recipient under the program is sent. A target already met is a no-op.
+
+A new transfer returns 201; an idempotent replay or cumulative no-op returns 200. Transfer responses have different completed and no-op shapes. Memo and metadata are visible to both parties. Incoming history omits the sender's snapshot, staking evidence and idempotency key.
+
+History defaults to 50 records, with `limit` clamped to 1–100. Filter `direction` by `incoming` or `outgoing`, or omit it for both. For the next page, send both `before_time` and `before_id` from `next_cursor`. The optional `idempotency_key` query filters by key.
+
+A 403 can indicate missing permission or disabled sending; 409 can indicate insufficient capacity, a limit or an idempotency conflict; 429 indicates a transfer rate limit. Use the error response and the capacity endpoint to inspect the refusal before retrying.
+
 ## Next steps
 
 - The [Cloud Platform API reference](/api-reference/cloud-platform/introduction) lists every request and response field.
