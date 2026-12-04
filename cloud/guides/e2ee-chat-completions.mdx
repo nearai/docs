@@ -112,10 +112,10 @@ quote binds the model ID, original attestation nonce, and ephemeral signer. It
 pins that public key for the Chat Completions request. The gateway does not
 substitute a default key if the requested key is unavailable.
 
-If the service returns HTTP 409 with `error.code = "stale_model_key"`, the SDK
-removes the stale attestation from its cache. A new caller-initiated request
-fetches fresh evidence. The SDK does not repeat the failed inference request
-automatically.
+If the service returns HTTP 409 with `error.code = "stale_model_key"`,
+`error.key_fingerprint` identifies the submitted public key by its SHA-256
+digest. The SDK removes the stale attestation from its cache. A new
+caller-initiated request fetches fresh evidence.
 
 Verify the model-signed receipt after consuming the response, including the
 entire stream if applicable. The SDK verifies the receipt against the original
