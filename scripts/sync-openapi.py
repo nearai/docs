@@ -43,6 +43,7 @@ CP_INTRO = "api-reference/cloud-platform/introduction"
 CP_TAG_ORDER = [  # unlisted tags are appended alphabetically
     "Authentication", "Account", "Organizations", "Members", "Invitations",
     "Workspaces", "API keys", "Usage", "Billing", "Reporting tokens", "Services",
+    "Staking Farm", "Organization credentials", "Credits",
 ]
 
 os.chdir(ROOT)

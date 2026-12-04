@@ -41,6 +41,27 @@ class OpenAPIContractTests(unittest.TestCase):
     def test_cloud_platform_spec_has_no_admin_or_internal_operations(self):
         spec = json.loads((ROOT / "api-reference/cloud-platform-openapi.json").read_text())
         self.assertEqual(spec["servers"][0]["url"], "https://cloud-platform.near.ai")
+        expected = {
+            "/v1/staking/farm/config": {"get"},
+            "/v1/organizations/{org_id}/staking/farm": {"get"},
+            "/v1/organizations/{org_id}/staking/farm/sync": {"post"},
+            "/v1/organizations/{org_id}/staking/farm/bind": {"post"},
+            "/v1/organizations/{org_id}/credentials": {"get", "post"},
+            "/v1/organizations/{org_id}/credentials/{id}": {"put", "delete"},
+            "/v1/organizations/{org_id}/credentials/{id}/rotate": {"post"},
+            "/v1/organizations/{org_id}/credit/transfer": {"post"},
+            "/v1/organizations/{org_id}/credit/transfers": {"get"},
+            "/v1/organizations/{org_id}/credit/transfers/{id}": {"get"},
+            "/v1/organizations/{org_id}/credit/transfer/capacity": {"get"},
+        }
+        for path, methods in expected.items():
+            self.assertTrue(methods.issubset(spec["paths"].get(path, {})), path)
+        docs = json.loads((ROOT / "docs.json").read_text())
+        tab = next(t for t in docs["navigation"]["tabs"] if t["tab"] == "Cloud Platform API")
+        pages = {p for group in tab["groups"] for p in group["pages"] if isinstance(p, str)}
+        for path, methods in expected.items():
+            for method in methods:
+                self.assertIn(f"{method.upper()} {path}", pages)
         for path in spec["paths"]:
             self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
 
