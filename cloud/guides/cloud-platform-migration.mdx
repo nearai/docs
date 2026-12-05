@@ -48,6 +48,18 @@ Account and billing management endpoints are moving from `https://cloud-api.near
 | `GET /v1/organizations/{org_id}/usage/balance` |
 | `POST /v1/billing/costs` |
 
+### Usage reporting, served by cloud-platform only
+
+| Endpoint |
+| --- |
+| `POST /v1/organizations/{org_id}/reporting-tokens` |
+| `GET /v1/organizations/{org_id}/reporting-tokens` |
+| `DELETE /v1/organizations/{org_id}/reporting-tokens/{token_id}` |
+| `GET /v1/organizations/{org_id}/usage/export` |
+| `GET /v1/organizations/{org_id}/usage/summary` |
+
+cloud-api no longer serves these endpoints and answers them with `404`. Send them to `https://cloud-platform.near.ai`; see [Usage reporting](/cloud/guides/usage-reporting).
+
 ### Files
 
 The `/v1/files` endpoints are retired and will be removed on 2026-12-04. There is no replacement.
