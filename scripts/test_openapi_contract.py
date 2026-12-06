@@ -146,11 +146,17 @@ class OpenAPIContractTests(unittest.TestCase):
         for path in self.spec["paths"]:
             self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
         self.assertNotIn("/v1/check_api_key", self.spec["paths"])
-        self.assertNotIn("/v1/systemone", self.spec["paths"])
-        self.assertFalse({"Admin", "Gateway", "Decisions"} & {t["name"] for t in self.spec["tags"]})
+        self.assertFalse({"Admin", "Gateway"} & {t["name"] for t in self.spec["tags"]})
         docs = (ROOT / "docs.json").read_text()
-        for text in ("/v1/admin", "/v1/internal", "check_api_key", "systemone"):
+        for text in ("/v1/admin", "/v1/internal", "check_api_key"):
             self.assertNotIn(text, docs)
+
+    def test_published_spec_includes_decisions_operation(self):
+        operation = self.spec["paths"]["/v1/systemone"]["post"]
+        self.assertEqual(operation["tags"], ["Decisions"])
+        self.assertTrue(operation["summary"])
+        self.assertIn("Decisions", {t["name"] for t in self.spec["tags"]})
+        self.assertIn("POST /v1/systemone", (ROOT / "docs.json").read_text())
 
     def test_sync_excludes_admin_and_internal_operations_and_prunes(self):
         spec = json.loads(json.dumps(self.spec))
@@ -174,14 +180,16 @@ class OpenAPIContractTests(unittest.TestCase):
             generated = json.loads((root / "api-reference/openapi.json").read_text())
             for path in generated["paths"]:
                 self.assertFalse(path.startswith(("/v1/admin", "/v1/internal")), path)
-            for path in ("/v1/check_api_key", "/v1/systemone"):
-                self.assertNotIn(path, generated["paths"])
+            self.assertNotIn("/v1/check_api_key", generated["paths"])
+            self.assertIn("/v1/systemone", generated["paths"])
+            self.assertEqual(generated["paths"]["/v1/systemone"]["post"]["summary"], "Create a decision")
             self.assertIn("/v1/shared-public", generated["paths"])
             schemas = generated["components"]["schemas"]
             self.assertNotIn("OnlyAdminSchema", schemas)
             self.assertIn("SharedSchema", schemas)
             tag_names = {t["name"] for t in generated["tags"]}
-            self.assertFalse({"Admin", "Gateway", "Decisions"} & tag_names)
+            self.assertFalse({"Admin", "Gateway"} & tag_names)
+            self.assertIn("Decisions", tag_names)
             self.assertNotIn("/v1/admin", (root / "docs.json").read_text())
 
     def dangling_refs(self, spec):

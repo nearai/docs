@@ -580,6 +580,40 @@
         ],
         "type": "object"
       },
+      "InvitationLinkResponse": {
+        "description": "An invitation as shown to someone holding its link.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MemberRole"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvitationStatus"
+          }
+        },
+        "required": [
+          "organization_id",
+          "email",
+          "role",
+          "status",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "InvitationResult": {
         "description": "Result of a single invitation attempt",
         "properties": {
@@ -3009,7 +3043,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizationInvitationResponse"
+                  "$ref": "#/components/schemas/InvitationLinkResponse"
                 }
               }
             },
