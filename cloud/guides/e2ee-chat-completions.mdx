@@ -184,6 +184,9 @@ X25519 request key. An ECDSA signer uses its attested secp256k1 key for request
 decryption. The selected signer signs the receipt, and each execution derives
 a separate symmetric key to encrypt its reply.
 
+These ephemeral-key options are **unreleased**; the `0.4.0+` requirement above
+only covers E2EE v4 and does not imply support for these options.
+
 Enable E2EE v4 and the ephemeral mode together. Choose the signing algorithm
 offered by the model. Ed25519 is the default. To use ECDSA, set
 `signingAlgo: 'ecdsa'` in JavaScript, `signing_algo='ecdsa'` in Python,
@@ -197,8 +200,11 @@ offered by the model. Ed25519 is the default. To use ECDSA, set
 | [Go](/cloud/inference-sdk/go) | `E2EE: true`, `E2EEVersion: nearai.E2EEVersion4`, `ModelKeyMode: "ephemeral"` |
 
 Use the canonical model ID. Before sending a prompt, the SDK checks that the
-quote binds the model ID, original attestation nonce, and exact encryption public key. It
-pins that public key for the Chat Completions request. The gateway does not
+quote binds the signing identity and original attestation nonce using the same
+report-data layout as default mode. For ECDSA, it checks that the supplied public
+key derives to the attested address. Key mode is selected by the request; the
+quote does not independently prove the mode or bind the model ID. The SDK pins
+the verified public key for the Chat Completions request. The gateway does not
 substitute a default key if the requested key is unavailable.
 
 If the service returns HTTP 409 with `error.code = "stale_model_key"`,
