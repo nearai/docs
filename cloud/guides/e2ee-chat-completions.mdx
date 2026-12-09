@@ -199,24 +199,35 @@ offered by the model. Ed25519 is the default. To use ECDSA, set
 | [Rust](/cloud/inference-sdk/rust) | `e2ee: true`, `e2ee_version: E2eeVersion::V4`, `ephemeral_model_key: true` |
 | [Go](/cloud/inference-sdk/go) | `E2EE: true`, `E2EEVersion: nearai.E2EEVersion4`, `ModelKeyMode: "ephemeral"` |
 
-Use the canonical model ID. Before sending a prompt, the SDK checks that the
-quote binds the signing identity and original attestation nonce using the same
-report-data layout as default mode. For ECDSA, it checks that the supplied public
-key derives to the attested address. Key mode is selected by the request; the
-quote does not independently prove the mode or bind the model ID. The SDK pins
-the verified public key for the Chat Completions request. The gateway does not
-substitute a default key if the requested key is unavailable.
+Use the canonical model ID. Before sending a prompt, the SDK verifies a dedicated
+versioned quote binding of ephemeral mode, signing algorithm, full canonical
+public key, model ID, and the original attestation nonce. ECDSA also requires
+that the full public key derives to the reported receipt signing address.
+The SDK selects the verification contract from the requested mode and rejects
+mismatches without falling back to default-mode evidence. It pins that verified
+public key for encryption and model-signed receipt verification.
+
+Gateway ephemeral discovery rejects `include_tls_fingerprint=true`; the model
+quote does not claim a direct TLS connection between the client and model.
+Default model and gateway evidence keep their existing report-data formats.
+The measured implementation establishes process-only key lifetime; a quote's
+mode tag alone does not prove how the key is stored.
 
 If the service returns HTTP 409 with `error.code = "stale_model_key"`,
 `error.key_fingerprint` identifies the submitted public key by its SHA-256
 digest. The SDK removes the stale attestation from its cache. A new
-caller-initiated request fetches fresh evidence. The high-level Go and Rust
-Chat helpers expose this case as `api.stale_model_key`.
+caller-initiated request fetches fresh evidence. Rust Chat helpers expose this case as `api.stale_model_key`. The primary Go
+`Chat.Completions.New` and `NewStreaming` helpers return `*openai.Error` with
+HTTP 409 and `stale_model_key`; only the deprecated Go helper maps it to
+`api.stale_model_key`.
 
 Verify the model-signed receipt after consuming the response, including the
 entire stream if applicable. The SDK verifies the receipt against the original
 attestation it cached for that request. Keep that evidence if you need to verify
 the receipt after the serving process restarts.
+
+Manual receipt lookups must pass `signing_algo=ed25519` for Ed25519 keys;
+omitting it selects ECDSA.
 
 To implement the protocol directly, see the [ephemeral model key wire contract](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#ephemeral-model-key-mode).
 
