@@ -233,8 +233,8 @@ mode tag alone does not prove how the key is stored.
 If the service returns HTTP 409 with `error.code = "stale_model_key"`,
 `error.key_fingerprint` identifies the submitted public key by its SHA-256
 digest. The next caller request uses another verified candidate, or fetches
-fresh evidence if none remains. Rust's non-streaming `chat_completions` helper
-exposes this as `api.stale_model_key`; `send` returns the raw HTTP 409 response. The primary Go
+fresh evidence if none remains. Rust's `create_chat_completion` and `create_chat_completion_stream` helpers
+expose this as `api.stale_model_key`; `send` returns the raw HTTP 409 response. The primary Go
 `Chat.Completions.New` and `NewStreaming` helpers return `*openai.Error` with
 HTTP 409 and `stale_model_key`; only the deprecated Go helper maps it to
 `api.stale_model_key`.
