@@ -207,24 +207,34 @@ The SDK selects the verification contract from the requested mode and rejects
 mismatches without falling back to default-mode evidence. It pins that verified
 public key for encryption and model-signed receipt verification.
 
-Ephemeral sessions cache the selected key for at most one minute, or a shorter
-configured TTL. A 429/503 response invalidates the affected session so the next
-caller-initiated request fetches fresh evidence and makes a new selection. The
-SDK does not automatically replay inference. A failed candidate verification
-does not exclude other successfully verified candidates; a session still
-requires an eligible verified key. Default-mode cache and verification behavior
-is unchanged.
+Ephemeral sessions use the configured attestation TTL (one hour by default).
+A stale-key response or a 429/503 response with
+`error.code = "ephemeral_replica_unavailable"` retires the selected key. The next
+caller-initiated request chooses another untried, already-verified candidate
+without fetching fresh evidence or extending the session expiry. The SDK
+refreshes evidence only when all candidates are exhausted or the TTL expires.
+Gateway rate limits and unclassified 429/503 responses do not rotate keys.
+Inference is never automatically replayed. Failed candidate decoding or
+verification does not exclude other valid candidates. Default-mode cache and
+verification behavior is unchanged.
+
+When a model has separate base and long-context tiers, callers with long-context
+access receive candidates from the available long-context tier. Other callers
+receive base-tier candidates. A pinned session uses its selected tier for both
+short and long prompts; it does not switch tiers based on prompt length.
 
 Gateway ephemeral discovery rejects `include_tls_fingerprint=true`; the model
 quote does not claim a direct TLS connection between the client and model.
 Default model and gateway evidence keep their existing report-data formats.
+Default-mode reports omit `key_mode`; they never return `"kms"`.
 The measured implementation establishes process-only key lifetime; a quote's
 mode tag alone does not prove how the key is stored.
 
 If the service returns HTTP 409 with `error.code = "stale_model_key"`,
 `error.key_fingerprint` identifies the submitted public key by its SHA-256
-digest. The SDK removes the stale attestation from its cache. A new
-caller-initiated request fetches fresh evidence. Rust Chat helpers expose this case as `api.stale_model_key`. The primary Go
+digest. The next caller request uses another verified candidate, or fetches
+fresh evidence if none remains. Rust's non-streaming `chat_completions` helper
+exposes this as `api.stale_model_key`; `send` returns the raw HTTP 409 response. The primary Go
 `Chat.Completions.New` and `NewStreaming` helpers return `*openai.Error` with
 HTTP 409 and `stale_model_key`; only the deprecated Go helper maps it to
 `api.stale_model_key`.
