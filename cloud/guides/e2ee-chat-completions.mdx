@@ -196,7 +196,7 @@ offered by the model. Ed25519 is the default. To use ECDSA, set
 | --- | --- |
 | [JavaScript](/cloud/inference-sdk/javascript) | `e2ee: true`, `e2eeVersion: 4`, `modelKeyMode: 'ephemeral'` |
 | [Python](/cloud/inference-sdk/python) | `e2ee=True`, `e2ee_version=4`, `model_key_mode='ephemeral'` |
-| [Rust](/cloud/inference-sdk/rust) | `e2ee: true`, `e2ee_version: E2eeVersion::V4`, `ephemeral_model_key: true` |
+| [Rust](/cloud/inference-sdk/rust) | `e2ee: true`, `e2ee_version: E2eeVersion::V4`, `model_key_mode: Some(ModelKeyMode::Ephemeral)` |
 | [Go](/cloud/inference-sdk/go) | `E2EE: true`, `E2EEVersion: nearai.E2EEVersion4`, `ModelKeyMode: "ephemeral"` |
 
 Use the canonical model ID. Before sending a prompt, the SDK verifies a dedicated
@@ -206,6 +206,14 @@ that the full public key derives to the reported receipt signing address.
 The SDK selects the verification contract from the requested mode and rejects
 mismatches without falling back to default-mode evidence. It pins that verified
 public key for encryption and model-signed receipt verification.
+
+Ephemeral sessions cache the selected key for at most one minute, or a shorter
+configured TTL. A 429/503 response invalidates the affected session so the next
+caller-initiated request fetches fresh evidence and makes a new selection. The
+SDK does not automatically replay inference. A failed candidate verification
+does not exclude other successfully verified candidates; a session still
+requires an eligible verified key. Default-mode cache and verification behavior
+is unchanged.
 
 Gateway ephemeral discovery rejects `include_tls_fingerprint=true`; the model
 quote does not claim a direct TLS connection between the client and model.
