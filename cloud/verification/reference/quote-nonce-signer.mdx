@@ -37,12 +37,38 @@ Always compare both `signing_address` and `signing_algo`. Do not compare identit
 
 ## Read NEAR report data
 
-For NEAR-operated reports, quote report data is 64 bytes. The final 32 bytes are the client nonce. The first 32 bytes bind the signing identity:
+For NEAR-operated reports, quote report data is 64 bytes. The final 32 bytes are the client nonce. For default/KMS model and gateway reports, the first 32 bytes bind the signing identity:
 
 - Without TLS binding, they are the decoded signing identity, zero-padded on the right to 32 bytes. Decode `signing_address` from hex after removing any `0x` prefix. An ECDSA address occupies 20 bytes; an Ed25519 public key occupies all 32 bytes.
 - With TLS binding, they are `SHA-256(decoded signing identity || decoded tls_cert_fingerprint)`, where the fingerprint is the raw 32-byte SHA-256 of the certificate's SPKI, not its hex text. Compare the quote-bound fingerprint with the peer certificate observed on the same TLS connection.
 
 This layout applies only to NEAR-operated dstack reports; other providers have their own report-data contracts.
+
+### Ephemeral model reports
+
+For `key_mode=ephemeral`, select the contract from the requested algorithm and
+canonical model, not response metadata. The 64-byte layout is:
+
+```text
+domain = UTF8("nearai-ephemeral-ed25519-model-key-v1") || 0x00
+       | UTF8("nearai-ephemeral-ecdsa-model-key-v1") || 0x00
+report_data = SHA256(domain || canonical_public_key
+                     || model_utf8_length_u32be || model_utf8
+                     || tls_binding) || client_nonce_32
+tls_binding = 0x00 | 0x01 || tls_spki_sha256_32
+```
+
+Use 32 raw Ed25519 key bytes or 64 raw secp256k1 `X || Y` bytes without the
+SEC1 prefix. Model length counts UTF-8 bytes, encoded as four big-endian bytes;
+the model ID is exact and must not be normalized. All hashes consume decoded
+bytes, not hexadecimal text. Validate the ECDSA key and its derived receipt
+address too. A requested TLS fingerprint must be present and match; gateway
+model discovery uses no model TLS binding.
+
+Use the SDK's explicit ephemeral verification option for these reports. The
+manual helpers below implement only the default/KMS contract and must not be
+used to verify ephemeral evidence. Never retry verification with that default
+contract after an ephemeral binding mismatch.
 
 ## Check the configuration measurement
 
