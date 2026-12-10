@@ -159,6 +159,9 @@ Set `e2ee: true` to encrypt Chat requests to a verified model key and decrypt th
 
 E2EE requires a NEAR vLLM model with attestation enabled. Other providers use Gateway-only verification; set `e2ee: false` for those models.
 
+For process-scoped model keys with E2EE v4, see
+[E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).
+
 ## Verification
 
 The client verifies the Gateway before sending credentials. By default, it pins metadata, model evidence, inference, and receipt requests to the verified Gateway TLS identity. For supported models, it verifies every returned model report before sending the prompt.
