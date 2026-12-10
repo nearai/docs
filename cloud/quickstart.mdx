@@ -3,8 +3,7 @@ title: "Quickstart"
 icon: "rocket"
 ---
 
-
-[NEAR AI Cloud](https://cloud.near.ai) offers developers access to secure, private, verifiable AI models through a unified API. This quickstart guide will walk you through creating an account and making your first requests in minutes.
+Make a request to a supported Confidential TEE model, then verify its response before displaying the answer. This walkthrough uses the NEAR AI Inference SDK with model E2EE enabled.
 
 ## Setup
 
@@ -17,140 +16,105 @@ icon: "rocket"
 
   Never share your API key publicly or commit it to version control. If compromised, you can regenerate it anytime from your dashboard.
 </Tip>
----
 
-## Make Your First API Call
+## Install and configure
 
-NEAR AI Cloud uses an OpenAI-compatible API, making it easy to integrate with existing tools and libraries. Connect through the NEAR AI Cloud Gateway at `cloud-api.near.ai`.
-
-<Note>
-  Replace `YOUR_API_KEY` with the API key you generated in the setup steps above.
-</Note>
-<Tip>
-  **Request IDs**
-
-  Gateway responses include an `X-Request-Id` response header. Support may ask you for it when debugging a request. The value is opaque support/debugging metadata, not W3C `traceparent` or distributed trace context. If you send your own `X-Request-Id`, use a non-sensitive UUID value; `X-Request-Id` values must not contain secrets or PII. `X-Org-Id` and `X-Workspace-Id` are internal tenant headers; public clients cannot set or override them.
-</Tip>
-
-The gateway routes your request to the appropriate model TEE:
-
-<Tabs>
-<Tab title="curl">
+Keep the API key in your local environment. Do not include it in browser code or commit it to a repository.
 
 ```bash
-curl https://cloud-api.near.ai/v1/chat/completions \
--H "Content-Type: application/json" \
--H "Authorization: Bearer YOUR_API_KEY" \
--d '{
-    "model": "zai-org/GLM-5.1-FP8",
-    "messages": [{
-        "role": "user",
-        "content": "Hello, NEAR AI!"
-    }]
-}'
+export NEARAI_API_KEY="your-api-key"
 ```
 
-</Tab>
+Choose Python 3.12 or later, or a Node.js version supported by the [JavaScript SDK](/cloud/inference-sdk/javascript#install).
+
+<Tabs>
 <Tab title="Python">
 
-```python
-import openai
-
-client = openai.OpenAI(
-    base_url="https://cloud-api.near.ai/v1",
-    api_key="YOUR_API_KEY"
-)
-
-response = client.chat.completions.create(
-    model="zai-org/GLM-5.1-FP8",
-    messages=[{
-        "role": "user", "content": "Hello, NEAR AI!"
-    }]
-)
-
-print(response.choices[0].message.content)
+```bash
+python -m pip install nearai-inference-sdk
 ```
+
+Save this as `example.py`:
+
+```python
+import asyncio
+import os
+
+from nearai_inference_sdk import InferenceClient
+
+
+async def main():
+    async with InferenceClient(os.environ["NEARAI_API_KEY"], e2ee=True) as client:
+        completion = await client.chat.completions.create(
+            model="z-ai/glm-5.3-flash",
+            messages=[{"role": "user", "content": "Reply with the word ok."}],
+        )
+
+        verified = await client.verify_response(completion.id)
+        if verified.signature_kind != "provider_tee":
+            raise RuntimeError("This example requires a model-signed response.")
+
+        print("Verified model-signed response.")
+        print(completion.choices[0].message.content or "")
+
+
+asyncio.run(main())
+
+```
+
+Run `python example.py`.
 
 </Tab>
 <Tab title="JavaScript">
 
-```javascript
-import OpenAI from 'openai';
-
-const openai = new OpenAI({
-    baseURL: 'https://cloud-api.near.ai/v1',
-    apiKey: 'YOUR_API_KEY',
-});
-
-const completion = await openai.chat.completions.create({
-    model: 'zai-org/GLM-5.1-FP8',
-    messages: [{
-        role: 'user', content: 'Hello, NEAR AI!'
-    }]
-});
-
-console.log(completion.choices[0].message.content);
+```bash
+npm install @nearai/inference-sdk
 ```
+
+Save this as `example.mjs`:
+
+```javascript
+import { InferenceClient } from '@nearai/inference-sdk/node';
+
+const apiKey = process.env.NEARAI_API_KEY;
+if (!apiKey) throw new Error('NEARAI_API_KEY is required');
+
+const client = new InferenceClient({ apiKey, e2ee: true });
+const completion = await client.chat.completions.create({
+  model: 'z-ai/glm-5.3-flash',
+  messages: [{ role: 'user', content: 'Reply with the word ok.' }],
+});
+
+const verified = await client.verifyResponse(completion.id);
+if (verified.signatureKind !== 'provider_tee') {
+  throw new Error('This example requires a model-signed response.');
+}
+
+console.log('Verified model-signed response.');
+console.log(completion.choices[0]?.message.content);
+
+```
+
+Run `node example.mjs`.
 
 </Tab>
 </Tabs>
 
-### Expected Response
+## Understand the result
 
-The API will return a JSON response containing the model's completion:
+The program prints a verification confirmation followed by the model's answer only after the receipt passes verification and has the required `provider_tee` signer. The answer text can vary. If a check fails, the program stops before displaying the answer.
 
-```json
-{
-  "id": "f47b4647911249f7a94468f6c2b95832",
-  "object": "chat.completion",
-  "created": 1780405025,
-  "model": "zai-org/GLM-5.1-FP8",
-  "choices": [{
-    "index": 0,
-    "message": {
-      "role": "assistant",
-      "content": "Hello there! 👋 Welcome to NEAR AI! I'm here to help you with whatever you need — whether it's answering questions, brainstorming ideas, writing code, or just having a conversation. How can I assist you today?",
-      "reasoning_content": "The user is greeting me. I should respond warmly and introduce myself as a NEAR AI assistant."
-    },
-    "finish_reason": "stop"
-  }],
-  "usage": {
-    "prompt_tokens": 11,
-    "completion_tokens": 70,
-    "completion_tokens_details": {
-      "reasoning_tokens": 21
-    },
-    "reasoning_tokens": 21,
-    "total_tokens": 81
-  }
-}
-```
+The SDK verifies Gateway evidence before sending credentials and checks supported model evidence before sending the prompt. Model E2EE encrypts the request to a verified model key. The explicit response-verification call then checks the exact request and response bytes. See [Verify with the SDK](/cloud/verification/verify-with-sdk) for signer details and [Verification policy](/cloud/verification/reference/verification-policy) for application-specific acceptance rules.
 
-<Note>
-  `zai-org/GLM-5.1-FP8` is a reasoning model, so the response includes a `reasoning_content` field and the reasoning token count in `usage.completion_tokens_details.reasoning_tokens` (the top-level `reasoning_tokens` is a deprecated alias). See [Reasoning Models](/cloud/reasoning-models) to control this behavior.
-</Note>
-All inference is performed within Trusted Execution Environments (TEEs), ensuring your data remains private and verifiable.
+Use the model shown or select another supported **Confidential TEE** Chat Completions model from [Models](/cloud/models). Incognito models execute outside a model TEE; third-party Confidential TEE models require their provider's model-verification procedure. Gateway verification alone does not prove model-side enclave execution. Do not disable verification to make an unsupported model pass this example.
 
-<Tip>
-  **Using OpenAI SDKs?**
+## Use standard OpenAI clients or curl
 
-  For streaming, async operations, and the stateless Responses API, see our comprehensive [OpenAI Compatibility Guide](/cloud/guides/openai-compatibility).
-</Tip>
----
+The [OpenAI Compatibility guide](/cloud/guides/openai-compatibility) provides installation and request examples for standard clients. These use HTTPS but do not, by themselves, perform NEAR attestation or response-signature verification. Use the Inference SDK flow above when those checks are required.
 
-## Next Steps
+## Next steps
 
-<CardGroup cols={2}>
-  <Card title="Explore Models" icon="brain-circuit" href="/cloud/models">
-    Browse available AI models including GLM, Qwen, OpenAI, Anthropic, and Gemini
-  </Card>
-  <Card title="Private Inference" icon="lock" href="/cloud/private-inference">
-    Learn about the secure architecture and how your data is protected
-  </Card>
-  <Card title="Verification" icon="file-check" href="/cloud/verification">
-    Understand how to verify and validate secure interactions with AI models
-  </Card>
-  <Card title="OpenAI Compatibility" icon="cloud" href="/cloud/guides/openai-compatibility">
-    Use standard OpenAI SDKs with streaming, async, and stateless Responses
-  </Card>
-</CardGroup>
+- [Python SDK](/cloud/inference-sdk/python) and [JavaScript SDK](/cloud/inference-sdk/javascript): streaming and additional APIs.
+- [Verification](/cloud/verification): evidence, connection binding, and response receipts.
+- [Private Inference](/cloud/private-inference): privacy boundaries and model tiers.
+- [Models](/cloud/models): discover supported models and their capabilities.
