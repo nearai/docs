@@ -117,6 +117,7 @@
             "group": "Guides",
             "pages": [
               "cloud/guides/openai-compatibility",
+              "cloud/guides/inference-operations",
               "cloud/guides/stateless-responses",
               "cloud/guides/usage-reporting",
               {
