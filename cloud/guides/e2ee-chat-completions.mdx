@@ -6,7 +6,7 @@ icon: "message-square-lock"
 ---
 
 
-NEAR AI Cloud runs both the gateway and model inference inside Trusted Execution Environments (TEEs), providing strong hardware-level isolation. End-to-end encryption (E2EE) adds an additional layer of protection by encrypting your requests with the model's public key before they leave your machine.
+For models that support end-to-end encryption (E2EE), your client encrypts the request body with the model's attested public key before sending it through the Gateway.
 
 This guide uses the NEAR model E2EE protocol. The gateway sends client-E2EE requests only to a compatible NEAR-serving path; if none is available, the request is unsupported rather than routed through a different E2EE protocol.
 
@@ -43,7 +43,10 @@ sequenceDiagram
     ModelTEE->>GatewayTEE: Encrypted response
     GatewayTEE->>Client: Encrypted response
 
-    Note over Client: Derive response key, verify AAD, and decrypt exclusively inner JSON
+    Note over Client: Authenticate and decrypt the response to read the completion ID
+    Client->>GatewayTEE: GET /signature/{completion_id}
+    GatewayTEE->>Client: Model's response signature
+    Note over Client: Verify the signature over the exact request and response bytes<br/>against the selected model report before displaying the answer
 ```
 
 ---
@@ -394,7 +397,7 @@ const { requestNonce, sharedSecret, encryptedRequestHex } = encryptV4Request(
 
 ### Step 4: Make the Encrypted Request
 
-Send the strict outer envelope (`model`, `encrypted_request`, and `stream`) with the v4 headers. The model decrypts the inner request, validates its timestamp, nonce, and matching `model`/`stream`, and encrypts the full response using the derived symmetric response key. Retain the exact outer request and response wire bytes if you want to verify the TEE completion receipt afterward. This HTTP request uses standard HTTPS; the [SDK quick start](#quick-start) also pins the inference connection to the attested Gateway key.
+Send the strict outer envelope (`model`, `encrypted_request`, and `stream`) with the v4 headers. The model decrypts the inner request, validates its timestamp, nonce, and matching `model`/`stream`, and encrypts the full response using the derived symmetric response key. Keep the exact outer request and response bytes for signature verification. This HTTP request uses standard HTTPS; the [SDK quick start](#quick-start) also pins the inference connection to the attested Gateway key.
 
 ```javascript
 const apiKey = process.env.NEARAI_API_KEY;
@@ -443,7 +446,7 @@ const outerEnvelope = JSON.parse(wireResponseBytes.toString('utf8'));
 
 ### Step 5: Decrypt the Response
 
-For a non-streaming response (`stream: false`), validate that the outer envelope contains only allowed metadata keys (`id`, `object`, `created`, `model`, `service_tier`, `usage`) with expected JSON types plus `encrypted_response` (rejecting plaintext payload keys, `error`, malformed metadata types, or any unknown outer field). Decode `encrypted_response` with strict hex validation, derive the symmetric response key from `sharedSecret` and the blob's leading 16-byte `response_salt`, authenticate with `frameKind = 0x01`, `chunkSeq = 0`, `isFinal = true`, validate canonical Padme padding and fatal UTF-8 decoding, verify the decrypted JSON is a non-null object and `outerEnvelope.id === inner.id` when `outerEnvelope.id` is present, and return **exclusively** the decrypted inner JSON object. Fetch and verify the `provider_tee` receipt for `completion.id` against `outerRequestBytes` and `wireResponseBytes` using `selectedModelReport` before acting on the decrypted output.
+For a non-streaming response (`stream: false`), validate that the outer envelope contains only allowed metadata keys (`id`, `object`, `created`, `model`, `service_tier`, `usage`) with expected JSON types plus `encrypted_response` (rejecting plaintext payload keys, `error`, malformed metadata types, or any unknown outer field). Decode `encrypted_response` with strict hex validation, derive the symmetric response key from `sharedSecret` and the blob's leading 16-byte `response_salt`, authenticate with `frameKind = 0x01`, `chunkSeq = 0`, `isFinal = true`, validate canonical Padme padding and fatal UTF-8 decoding, verify the decrypted JSON is a non-null object and `outerEnvelope.id === inner.id` when `outerEnvelope.id` is present, and return **exclusively** the decrypted inner JSON object.
 
 ```javascript
 const ALLOWED_OUTER_KEYS = new Set([
@@ -572,9 +575,13 @@ if (outerEnvelope.id !== undefined && outerEnvelope.id !== null && outerEnvelope
 if (typeof completion.id !== 'string' || completion.id.length === 0) {
   throw new Error('Decrypted completion is missing an authenticated id');
 }
+```
 
-// Fetch the provider_tee receipt under the authenticated inner id and verify it
-// against the exact outer wire bytes and the selected verified model report.
+### Step 6: Verify the Model's Signature Before Using the Reply
+
+Use the completion ID from the decrypted response to fetch the model's receipt. Verify it against the exact bytes saved in Step 4 and the model report selected in Step 1. A missing receipt or a failed check stops the example before it prints the answer.
+
+```javascript
 const attestationClient = new AttestationClient({ apiKey });
 const receipt = await attestationClient.fetchCompletionSignature({
   completionId: completion.id,
