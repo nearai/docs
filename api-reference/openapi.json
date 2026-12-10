@@ -19,7 +19,7 @@
           "Attestation"
         ],
         "summary": "Get Intel Trust Authority attestation token",
-        "description": "Get Intel Trust Authority signed attestation JWTs for the gateway and, when\nrequested, compatible model provider evidence. Public endpoint — this is an\nexplicit, documented decision (nearai/infra#193): the response carries only\nITA-signed TEE evidence (no customer or key-scoped data), public access lets\nthird parties verify the platform without an account, and upstream ITA rate\nlimits bound abuse (propagated as 429). See\n`build_public_attestation_routes` in `routes/attestation.rs`.",
+        "description": "Get Intel Trust Authority signed attestation tokens for Gateway and compatible model evidence. This endpoint allows requests without credentials.",
         "operationId": "get_ita_token",
         "parameters": [
           {
@@ -447,7 +447,7 @@
           "Billing"
         ],
         "summary": "Get costs by request IDs",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns the cost in nano-USD for each request ID provided. A request ID is\nthe UUID from the `inference-id` response header of /v1/chat/completions\nand /v1/messages responses (equivalently: UUIDv5 of the response body `id`\nunder the DNS namespace). The `x-request-id` response header is a transport\ncorrelation ID and cannot be used here.\n\nRequest IDs that are not found are returned with costNanoUsd: 0\n(HuggingFace-compatible); the response then carries a `warning` field\npointing at the correct ID source. Usage for a just-finished request can\ntake a few seconds to become visible.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns the cost in nano-USD for each request ID provided. A request ID is\nthe UUID from the `inference-id` response header of /v1/chat/completions\nand /v1/messages responses (equivalently: UUIDv5 of the response body `id`\nunder the DNS namespace). The `x-request-id` response header is a transport\ncorrelation ID and cannot be used here.\n\nRequest IDs that are not found are returned with costNanoUsd: 0\n(HuggingFace-compatible); the response then carries a `warning` field\npointing at the correct ID source. Usage for a just-finished request can\ntake a few seconds to become visible.",
         "operationId": "get_billing_costs",
         "requestBody": {
           "content": {
@@ -679,7 +679,7 @@
           "Feature Requests"
         ],
         "summary": "Submit or update the current user's interest in a feature request target.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "submit_feature_request",
         "requestBody": {
           "content": {
@@ -953,7 +953,7 @@
           "Invitations"
         ],
         "summary": "Get invitation details by token (public endpoint)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns invitation details for a specific token. This is a public endpoint\nthat allows users to view invitation details before logging in.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns invitation details for a specific token. This is a public endpoint\nthat allows users to view invitation details before logging in.",
         "operationId": "get_invitation_by_token",
         "parameters": [
           {
@@ -1017,7 +1017,7 @@
           "Invitations"
         ],
         "summary": "Accept invitation by token (requires authentication)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nAccepts an invitation using its token. The authenticated user's email\nmust match the invitation email.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nAccepts an invitation using its token. The authenticated user's email\nmust match the invitation email.",
         "operationId": "accept_invitation_by_token",
         "parameters": [
           {
@@ -1274,7 +1274,7 @@
           "Organizations"
         ],
         "summary": "List organizations",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nGet all organizations you belong to.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nGet all organizations you belong to.",
         "operationId": "list_organizations",
         "parameters": [
           {
@@ -1360,7 +1360,7 @@
           "Organizations"
         ],
         "summary": "Create a new organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nCreates a new organization with the authenticated user as owner.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nCreates a new organization with the authenticated user as owner.",
         "operationId": "create_organization",
         "requestBody": {
           "content": {
@@ -1438,7 +1438,7 @@
           "Organizations"
         ],
         "summary": "Get organization by ID",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns organization details for a specific organization ID.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns organization details for a specific organization ID.",
         "operationId": "get_organization",
         "parameters": [
           {
@@ -1516,7 +1516,7 @@
           "Organizations"
         ],
         "summary": "Update organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdates organization details for a specific organization ID.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdates organization details for a specific organization ID.",
         "operationId": "update_organization",
         "parameters": [
           {
@@ -1624,7 +1624,7 @@
           "Organizations"
         ],
         "summary": "Delete organization (owner only)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nDeletes an organization. Only the organization owner can perform this action.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nDeletes an organization. Only the organization owner can perform this action.",
         "operationId": "delete_organization",
         "parameters": [
           {
@@ -1706,7 +1706,7 @@
         "tags": [
           "Organization credentials"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "list_credentials",
         "parameters": [
           {
@@ -1741,7 +1741,7 @@
         "tags": [
           "Credits"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "create_credential",
         "parameters": [
           {
@@ -1788,7 +1788,7 @@
         "tags": [
           "Organization credentials"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "update_credential",
         "parameters": [
           {
@@ -1843,7 +1843,7 @@
         "tags": [
           "Credits"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "revoke_credential",
         "parameters": [
           {
@@ -1890,7 +1890,7 @@
         "tags": [
           "Organization credentials"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "rotate_credential",
         "parameters": [
           {
@@ -1937,7 +1937,7 @@
         "tags": [
           "Credits"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "create",
         "parameters": [
           {
@@ -2017,7 +2017,7 @@
         "tags": [
           "Credits"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "capacity",
         "parameters": [
           {
@@ -2057,7 +2057,7 @@
         "tags": [
           "Credits"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "history",
         "parameters": [
           {
@@ -2144,7 +2144,7 @@
         "tags": [
           "Credits"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "detail",
         "parameters": [
           {
@@ -2195,7 +2195,7 @@
           "Organization Members"
         ],
         "summary": "Cancel an organization invitation (short path)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nCancels a pending invitation for the organization. Only owners and admins can cancel invitations.\nThis endpoint is an alias for `DELETE /v1/organizations/{org_id}/members/invitations/{invitation_id}`.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nCancels a pending invitation for the organization. Only owners and admins can cancel invitations.\nThis endpoint is an alias for `DELETE /v1/organizations/{org_id}/members/invitations/{invitation_id}`.",
         "operationId": "cancel_invitation",
         "parameters": [
           {
@@ -2288,7 +2288,7 @@
           "Organization Members"
         ],
         "summary": "List organization members with limited user information",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns limited user information for privacy and security:\n- All members: See only public user info (username, display name, avatar)\n- Sensitive data (email, last login, etc.) is not exposed to any organization members",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns limited user information for privacy and security:\n- All members: See only public user info (username, display name, avatar)\n- Sensitive data (email, last login, etc.) is not exposed to any organization members",
         "operationId": "list_organization_members",
         "parameters": [
           {
@@ -2376,7 +2376,7 @@
           "Organization Members"
         ],
         "summary": "Add a member to an organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nAdds a new member to the organization. The authenticated user must be an owner or admin.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nAdds a new member to the organization. The authenticated user must be an owner or admin.",
         "operationId": "add_organization_member",
         "parameters": [
           {
@@ -2476,7 +2476,7 @@
           "Organization Members"
         ],
         "summary": "List organization invitations",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns invitations for the organization. Only accessible to owners and admins.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns invitations for the organization. Only accessible to owners and admins.",
         "operationId": "list_organization_invitations",
         "parameters": [
           {
@@ -2568,7 +2568,7 @@
           "Organization Members"
         ],
         "summary": "Cancel an organization invitation",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nCancels a pending invitation for the organization. Only owners and admins can cancel invitations.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nCancels a pending invitation for the organization. Only owners and admins can cancel invitations.",
         "operationId": "cancel_organization_invitation",
         "parameters": [
           {
@@ -2661,7 +2661,7 @@
           "Organization Members"
         ],
         "summary": "Invite users to an organization by email",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nInvites multiple users to the organization by their email addresses. The authenticated user must be an owner or admin.\nReturns results for each invitation attempt, including successes and failures.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nInvites multiple users to the organization by their email addresses. The authenticated user must be an owner or admin.\nReturns results for each invitation attempt, including successes and failures.",
         "operationId": "invite_organization_member_by_email",
         "parameters": [
           {
@@ -2751,7 +2751,7 @@
           "Organization Members"
         ],
         "summary": "Update an organization member's role",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdates a member's role in the organization. The authenticated user must be an owner or admin.\nOnly owners can promote members to owner role.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdates a member's role in the organization. The authenticated user must be an owner or admin.\nOnly owners can promote members to owner role.",
         "operationId": "update_organization_member",
         "parameters": [
           {
@@ -2839,7 +2839,7 @@
           "Organization Members"
         ],
         "summary": "Remove a member from an organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRemoves a member from the organization. The authenticated user must be an owner or admin,\nor the member can remove themselves. The last owner cannot be removed.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRemoves a member from the organization. The authenticated user must be an owner or admin,\nor the member can remove themselves. The last owner cannot be removed.",
         "operationId": "remove_organization_member",
         "parameters": [
           {
@@ -2932,7 +2932,7 @@
           "Reporting"
         ],
         "summary": "List active reporting tokens for an organization.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nThe response includes non-secret prefixes and audit timestamps. It never\nincludes raw reporting tokens or stored hashes.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nThe response includes non-secret prefixes and audit timestamps. It never\nincludes raw reporting tokens or stored hashes.",
         "operationId": "list_reporting_tokens",
         "parameters": [
           {
@@ -3000,7 +3000,7 @@
           "Reporting"
         ],
         "summary": "Create a read-only reporting token.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nOrganization owners and admins can create reporting tokens for usage\nexport and summary endpoints. The raw `rpt-` token is returned once.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nOrganization owners and admins can create reporting tokens for usage\nexport and summary endpoints. The raw `rpt-` token is returned once.",
         "operationId": "create_reporting_token",
         "parameters": [
           {
@@ -3090,7 +3090,7 @@
           "Reporting"
         ],
         "summary": "Revoke a reporting token.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRevoked reporting tokens can no longer authenticate usage reporting\nrequests.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRevoked reporting tokens can no longer authenticate usage reporting\nrequests.",
         "operationId": "revoke_reporting_token",
         "parameters": [
           {
@@ -3173,7 +3173,7 @@
           "Usage"
         ],
         "summary": "Get service usage history for an organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns paginated service usage logs (e.g., web_search) for an organization.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns paginated service usage logs (e.g., web_search) for an organization.",
         "operationId": "get_service_usage_history",
         "parameters": [
           {
@@ -3280,7 +3280,7 @@
           "Organizations"
         ],
         "summary": "Get organization settings",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRetrieve organization settings including system prompt and other configuration.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRetrieve organization settings including system prompt and other configuration.",
         "operationId": "get_organization_settings",
         "parameters": [
           {
@@ -3348,7 +3348,7 @@
           "Organizations"
         ],
         "summary": "Patch organization settings",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdate organization settings. Supports three states per field:\n- Omit field: no change\n- Set to null: delete/clear the field\n- Set to value: update the field",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdate organization settings. Supports three states per field:\n- Omit field: no change\n- Set to null: delete/clear the field\n- Set to value: update the field",
         "operationId": "patch_organization_settings",
         "parameters": [
           {
@@ -3428,7 +3428,7 @@
           "Staking Farm"
         ],
         "summary": "Get organization staking farm state",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns the staking farm source and last synced farm-credit state for an\norganization, authorized by active membership independent of login provider.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns the staking farm source and last synced farm-credit state for an\norganization, authorized by active membership independent of login provider.",
         "operationId": "get_organization_staking_farm",
         "parameters": [
           {
@@ -3525,7 +3525,7 @@
         "tags": [
           "Staking Farm"
         ],
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "bind_organization_staking_farm",
         "parameters": [
           {
@@ -3623,7 +3623,7 @@
           "Staking Farm"
         ],
         "summary": "Sync organization staking farm credits",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nSyncs the permanently bound source with owner/admin authorization. Legacy\ndefault-organization source creation is available only while explicit binding is disabled.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nSyncs the permanently bound source with owner/admin authorization. Legacy\ndefault-organization source creation is available only while explicit binding is disabled.",
         "operationId": "sync_organization_staking_farm",
         "parameters": [
           {
@@ -3712,7 +3712,7 @@
           "Usage"
         ],
         "summary": "Get organization balance",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns the current spending balance for an organization",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns the current spending balance for an organization",
         "operationId": "get_organization_balance",
         "parameters": [
           {
@@ -3791,7 +3791,7 @@
           "Usage"
         ],
         "summary": "Get organization usage broken down by model.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns one row per model, summed over a rolling window ending now:\n`day` = last 24h, `week` = last 7 days, `month` = last 30 days (NOT calendar\nday/week/month-to-date). Setting `start` or `end` (or `period=custom`) sums a custom\nrange instead; a range longer than 366 days is rejected with 400. Used by the\ndashboard pie chart to show which models drive spend.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns one row per model, summed over a rolling window ending now:\n`day` = last 24h, `week` = last 7 days, `month` = last 30 days (NOT calendar\nday/week/month-to-date). Setting `start` or `end` (or `period=custom`) sums a custom\nrange instead; a range longer than 366 days is rejected with 400. Used by the\ndashboard pie chart to show which models drive spend.",
         "operationId": "get_organization_usage_by_model",
         "parameters": [
           {
@@ -3907,7 +3907,7 @@
           "Reporting"
         ],
         "summary": "Export organization usage and cost rows.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRequires a reporting token scoped to the organization in the path. Results\nare returned in descending `(created_at, source, id)` order with opaque\ncursor pagination.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRequires a reporting token scoped to the organization in the path. Results\nare returned in descending `(created_at, source, id)` order with opaque\ncursor pagination.",
         "operationId": "export_usage",
         "parameters": [
           {
@@ -4110,7 +4110,7 @@
           "Usage"
         ],
         "summary": "Get organization usage history",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns paginated usage history for an organization",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns paginated usage history for an organization",
         "operationId": "get_organization_usage_history",
         "parameters": [
           {
@@ -4274,7 +4274,7 @@
           "Usage"
         ],
         "summary": "Organization usage metrics.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "get_user_organization_metrics",
         "parameters": [
           {
@@ -4371,7 +4371,7 @@
           "Reporting"
         ],
         "summary": "Summarize organization usage and costs.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRequires a reporting token scoped to the organization in the path. Totals\ninclude inference and platform service usage by default.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRequires a reporting token scoped to the organization in the path. Totals\ninclude inference and platform service usage by default.",
         "operationId": "summary_usage",
         "parameters": [
           {
@@ -4554,7 +4554,7 @@
           "Usage"
         ],
         "summary": "Organization usage timeseries.",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "get_user_organization_timeseries",
         "parameters": [
           {
@@ -4660,7 +4660,7 @@
           "Workspaces"
         ],
         "summary": "List workspaces in an organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nLists all workspaces within the specified organization. The authenticated user must\nbe a member of the organization to list workspaces.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nLists all workspaces within the specified organization. The authenticated user must\nbe a member of the organization to list workspaces.",
         "operationId": "list_organization_workspaces",
         "parameters": [
           {
@@ -4766,7 +4766,7 @@
           "Workspaces"
         ],
         "summary": "Create a new workspace in an organization",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nCreates a new workspace within the specified organization. The authenticated user must\nbe a member of the organization to create workspaces.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nCreates a new workspace within the specified organization. The authenticated user must\nbe a member of the organization to create workspaces.",
         "operationId": "create_workspace",
         "parameters": [
           {
@@ -5321,7 +5321,7 @@
           "Services"
         ],
         "summary": "List platform services (public, no auth)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "list_services",
         "parameters": [
           {
@@ -5384,7 +5384,7 @@
           "Services"
         ],
         "summary": "Get platform service by name (public, no auth)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.",
         "operationId": "get_service_by_name",
         "parameters": [
           {
@@ -5518,7 +5518,7 @@
           "Staking Farm"
         ],
         "summary": "Get staking farm configuration",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns the active House of Stake farm configuration used to convert\non-chain staking reward units into NEAR AI Cloud credits.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns the active House of Stake farm configuration used to convert\non-chain staking reward units into NEAR AI Cloud credits.",
         "operationId": "get_staking_farm_config",
         "responses": {
           "200": {
@@ -5566,7 +5566,7 @@
           "Users"
         ],
         "summary": "Confirm a contact email (public endpoint)",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nConfirms the address behind a verification token and records the opt-in.\nNo session is needed: the token from the emailed link is the credential, and\nit works once. Fails with 409, changing nothing, when the address is another\naccount's login email or verified contact email.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nConfirms the address behind a verification token and records the opt-in.\nNo session is needed: the token from the emailed link is the credential, and\nit works once. Fails with 409, changing nothing, when the address is another\naccount's login email or verified contact email.",
         "operationId": "verify_contact_email",
         "requestBody": {
           "content": {
@@ -5640,7 +5640,7 @@
           "Users"
         ],
         "summary": "Get current user",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns the profile of the currently authenticated user, including their organizations and workspaces.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns the profile of the currently authenticated user, including their organizations and workspaces.",
         "operationId": "get_current_user",
         "responses": {
           "200": {
@@ -5698,7 +5698,7 @@
           "Users"
         ],
         "summary": "Create a new access token",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nCreates a new short-lived access token using the current refresh token.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nCreates a new short-lived access token using the current refresh token.",
         "operationId": "create_access_token",
         "responses": {
           "200": {
@@ -5746,7 +5746,7 @@
           "Users"
         ],
         "summary": "Add a contact email",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nFor accounts that sign in with a NEAR wallet and so have no email address.\nSends a single-use verification link, valid for 24 hours, to the given\naddress. The address is only saved once the link is confirmed with\n`POST /v1/users/contact-email/verify`. The answer is the same whether or not\nthe address belongs to another account (that is reported at confirmation),\nand whether or not the address already got its emails for the day (then\nnothing is sent).",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nFor accounts that sign in with a NEAR wallet and so have no email address.\nSends a single-use verification link, valid for 24 hours, to the given\naddress. The address is only saved once the link is confirmed with\n`POST /v1/users/contact-email/verify`. The answer is the same whether or not\nthe address belongs to another account (that is reported at confirmation),\nand whether or not the address already got its emails for the day (then\nnothing is sent).",
         "operationId": "request_contact_email",
         "requestBody": {
           "content": {
@@ -5852,7 +5852,7 @@
           "Users"
         ],
         "summary": "Remove the contact email",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nClears the account's contact email, with its verification and opt-in times,\nand expires any verification link not yet used. Safe to repeat: it succeeds\nwhen there is nothing to remove. Available whether or not contact email\nverification is enabled, so an address can always be withdrawn.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nClears the account's contact email, with its verification and opt-in times,\nand expires any verification link not yet used. Safe to repeat: it succeeds\nwhen there is nothing to remove. Available whether or not contact email\nverification is enabled, so an address can always be withdrawn.",
         "operationId": "remove_contact_email",
         "responses": {
           "204": {
@@ -5903,7 +5903,7 @@
           "Users"
         ],
         "summary": "List pending invitations for the current user",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns all pending organization invitations for the authenticated user's email.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns all pending organization invitations for the authenticated user's email.",
         "operationId": "list_user_invitations",
         "responses": {
           "200": {
@@ -5954,7 +5954,7 @@
           "Users"
         ],
         "summary": "Accept an organization invitation",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nAccepts a pending invitation and adds the user as a member of the organization.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nAccepts a pending invitation and adds the user as a member of the organization.",
         "operationId": "accept_invitation",
         "parameters": [
           {
@@ -6054,7 +6054,7 @@
           "Users"
         ],
         "summary": "Decline an organization invitation",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nDeclines a pending invitation to join an organization.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nDeclines a pending invitation to join an organization.",
         "operationId": "decline_invitation",
         "parameters": [
           {
@@ -6137,7 +6137,7 @@
           "Users"
         ],
         "summary": "Update current user's profile",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdates the profile information for the currently authenticated user.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdates the profile information for the currently authenticated user.",
         "operationId": "update_current_user_profile",
         "requestBody": {
           "content": {
@@ -6195,7 +6195,7 @@
           "Users"
         ],
         "summary": "Get user's refresh tokens",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns all active refresh tokens for the currently authenticated user.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns all active refresh tokens for the currently authenticated user.",
         "operationId": "get_user_refresh_tokens",
         "responses": {
           "200": {
@@ -6246,7 +6246,7 @@
           "Users"
         ],
         "summary": "Revoke a user refresh token",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRevokes a specific refresh token for the currently authenticated user.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRevokes a specific refresh token for the currently authenticated user.",
         "operationId": "revoke_user_refresh_token",
         "parameters": [
           {
@@ -6309,7 +6309,7 @@
           "Users"
         ],
         "summary": "Get current user's account eligibility status",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns a minimal eligibility response for frontend preflight checks. AML/KYT\nprovider details are never exposed in this public response.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns a minimal eligibility response for frontend preflight checks. AML/KYT\nprovider details are never exposed in this public response.",
         "operationId": "get_user_status",
         "responses": {
           "200": {
@@ -6367,7 +6367,7 @@
           "Users"
         ],
         "summary": "Revoke all tokens for a user",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRevokes all tokens (both refresh tokens and access tokens) for the currently authenticated user.\nThis deletes all refresh tokens from the database and invalidates all JWT access tokens\nby updating the user's tokens_revoked_at timestamp.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRevokes all tokens (both refresh tokens and access tokens) for the currently authenticated user.\nThis deletes all refresh tokens from the database and invalidates all JWT access tokens\nby updating the user's tokens_revoked_at timestamp.",
         "operationId": "revoke_all_user_tokens",
         "responses": {
           "200": {
@@ -6413,7 +6413,7 @@
           "Workspaces"
         ],
         "summary": "Get workspace by ID",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns workspace details for a specific workspace ID.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns workspace details for a specific workspace ID.",
         "operationId": "get_workspace",
         "parameters": [
           {
@@ -6491,7 +6491,7 @@
           "Workspaces"
         ],
         "summary": "Update workspace",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdates workspace details for a specific workspace ID.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdates workspace details for a specific workspace ID.",
         "operationId": "update_workspace",
         "parameters": [
           {
@@ -6589,7 +6589,7 @@
           "Workspaces"
         ],
         "summary": "Delete workspace",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nDeletes (deactivates) a workspace. Only the workspace creator or organization admin/owner can delete.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nDeletes (deactivates) a workspace. Only the workspace creator or organization admin/owner can delete.",
         "operationId": "delete_workspace",
         "parameters": [
           {
@@ -6662,7 +6662,7 @@
           "Workspaces"
         ],
         "summary": "List API keys for workspace",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns a paginated list of all API keys for a workspace with usage information.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns a paginated list of all API keys for a workspace with usage information.",
         "operationId": "list_workspace_api_keys",
         "parameters": [
           {
@@ -6778,7 +6778,7 @@
           "Workspaces"
         ],
         "summary": "Create API key for workspace",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nCreates a new API key for a workspace. Note: The key may take up to 10 seconds\nto become active for authentication due to internal caching.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nCreates a new API key for a workspace. Note: The key may take up to 10 seconds\nto become active for authentication due to internal caching.",
         "operationId": "create_workspace_api_key",
         "parameters": [
           {
@@ -6878,7 +6878,7 @@
           "Usage"
         ],
         "summary": "Get API key usage history",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nReturns paginated usage history for a specific API key",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nReturns paginated usage history for a specific API key",
         "operationId": "get_api_key_usage_history",
         "parameters": [
           {
@@ -6995,7 +6995,7 @@
           "Workspaces"
         ],
         "summary": "Revoke an API key",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nRevokes a specific API key from a workspace.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRevokes a specific API key from a workspace.",
         "operationId": "revoke_workspace_api_key",
         "parameters": [
           {
@@ -7076,7 +7076,7 @@
           "Workspaces"
         ],
         "summary": "Update API key",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdates an API key's name, expiration date, and/or spending limit. The user must be a member of the\norganization that owns the workspace. All fields are optional - only provided fields will be updated.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdates an API key's name, expiration date, and/or spending limit. The user must be a member of the\norganization that owns the workspace. All fields are optional - only provided fields will be updated.",
         "operationId": "update_workspace_api_key",
         "parameters": [
           {
@@ -7196,7 +7196,7 @@
           "Workspaces"
         ],
         "summary": "Update API key spend limit",
-        "description": "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases.\n\nUpdates the spending limit for a specific API key. The user must be a member of the\norganization that owns the workspace. Set spend_limit to null to remove the limit.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nUpdates the spending limit for a specific API key. The user must be a member of the\norganization that owns the workspace. Set spend_limit to null to remove the limit.",
         "operationId": "update_api_key_spend_limit",
         "parameters": [
           {
@@ -7408,6 +7408,115 @@
           }
         ],
         "summary": "Create a decision"
+      }
+    },
+    "/v1/embeddings": {
+      "post": {
+        "tags": [
+          "Embeddings"
+        ],
+        "summary": "Create embeddings",
+        "operationId": "create_embeddings",
+        "description": "Generate embeddings for a string or a batch of strings with a supported embedding model. See /cloud/guides/specialized-endpoints#embeddings for usage and /cloud/models for current capabilities.",
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentedEmbeddingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentedEmbeddingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing credential"
+          },
+          "402": {
+            "description": "Insufficient credits"
+          },
+          "400": {
+            "description": "Invalid request or unsupported model feature"
+          }
+        }
+      }
+    },
+    "/v1/messages": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Create message",
+        "operationId": "create_message",
+        "description": "Send an Anthropic-compatible request to an Anthropic model. These models use the Incognito privacy tier. NEAR model E2EE is not supported; SDK response verification covers the Gateway. Anthropic-hosted server tools and one-hour prompt caching are not supported. See /cloud/guides/integrations/claude-code and /cloud/inference-sdk/python for usage. The schema describes the core documented fields, not every provider content-block variant.",
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentedMessagesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentedMessagesResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "With stream enabled, consume the full Messages event stream before verifying the receipt."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing credential"
+          },
+          "402": {
+            "description": "Insufficient credits"
+          },
+          "400": {
+            "description": "Invalid request or unsupported model feature"
+          }
+        },
+        "parameters": [
+          {
+            "name": "anthropic-version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Use the API version supported by the integration; the Claude Code guide uses 2023-06-01."
+          }
+        ]
       }
     }
   },
@@ -13845,6 +13954,190 @@
           }
         ],
         "description": "Text or structured context accepted by the System One protocol."
+      },
+      "DocumentedEmbeddingRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "input": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "model",
+          "input"
+        ],
+        "description": "Core fields used by the documented integration. Additional fields and content-block variants depend on the selected model and API features."
+      },
+      "DocumentedEmbeddingResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "embedding": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "index": {
+                  "type": "integer"
+                },
+                "object": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "model": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "prompt_tokens": {
+                "type": "integer"
+              },
+              "total_tokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "description": "Core fields used by the documented integration. Additional fields and content-block variants depend on the selected model and API features."
+      },
+      "DocumentedMessagesRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "max_tokens": {
+            "type": "integer"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ]
+            }
+          },
+          "system": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            ]
+          },
+          "stream": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "max_tokens",
+          "messages"
+        ],
+        "description": "Core fields used by the documented integration. Additional fields and content-block variants depend on the selected model and API features."
+      },
+      "DocumentedMessagesResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stop_sequence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "input_tokens": {
+                "type": "integer"
+              },
+              "output_tokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "description": "Core fields used by the documented integration. Additional fields and content-block variants depend on the selected model and API features."
       }
     },
     "securitySchemes": {

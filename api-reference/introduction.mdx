@@ -12,19 +12,16 @@ OpenAI-compatible inference surfaces work with OpenAI SDKs by pointing them at N
 https://cloud-api.near.ai/v1
 ```
 
-Account and billing management endpoints are moving to `https://cloud-platform.near.ai`. See the [migration guide](/cloud/guides/cloud-platform-migration).
+Account and billing management uses the [Cloud Platform API](/api-reference/cloud-platform/introduction). Deprecated account entries in this tab are legacy migration references, not current availability guarantees. See the [migration guide](/cloud/guides/cloud-platform-migration).
+
+For [Embeddings](/api-reference/embeddings/create-embeddings) and [Messages](/api-reference/messages/create-message), the reference describes the core fields used by the guides. Provider-specific content blocks and optional fields can vary by model.
 
 ## Authentication
 
 Send `Authorization: Bearer <API_KEY>` with inference requests and response signature lookups.
 You can fetch [attestation reports](/api-reference/attestation/get-attestation-report) for the Gateway and listed models without credentials.
 
-| Token | Prefix | Use for |
-| --- | --- | --- |
-| **API key** | `sk-` | Programmatic access to inference and most endpoints. Create keys in the [Developer Dashboard](https://cloud.near.ai). |
-| **Access token** (JWT) | — | Short-lived user session token used by the dashboard. Create via `POST /v1/users/me/access-tokens` with a refresh token. |
-| **Refresh token** | `rt_` | Long-lived token from OAuth login. Only valid for `POST /v1/users/me/access-tokens`. |
-| **Reporting token** | `rpt-` | Read-only access to the [usage reporting](/cloud/guides/usage-reporting) endpoints. Create via `POST /v1/organizations/{org_id}/reporting-tokens`. |
+Use a NEAR AI Cloud API key for inference. Account management and reporting credentials belong to the [Cloud Platform API](/api-reference/cloud-platform/introduction#authentication); do not interchange them with inference credentials.
 
 ```bash
 curl https://cloud-api.near.ai/v1/chat/completions \

@@ -204,7 +204,7 @@ The following stateful surfaces are no longer available:
 - `POST /v1/responses/{response_id}/cancel`
 - `GET /v1/responses/{response_id}/input_items`
 
-Missing or invalid API keys receive `401 Unauthorized`. Authenticated requests to a retired endpoint receive `410 Gone` with migration guidance.
+Retired conversation and response-history endpoints return `401 Unauthorized` for missing or invalid credentials and `410 Gone` for authenticated requests. Removed `/v1/files` endpoints return `404`; see the [Cloud Platform migration guide](/cloud/guides/cloud-platform-migration#files).
 
 Existing historical records and objects are not deleted by the API retirement. Their retention, export, or deletion is handled separately from the public inference contract.
 
