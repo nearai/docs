@@ -30,8 +30,34 @@ class OpenAPIContractTests(unittest.TestCase):
         (root / "api-reference").mkdir()
         for name in ("sync-openapi.py", "openapi_contract.py"):
             shutil.copyfile(ROOT / "scripts" / name, root / "scripts" / name)
-        for name in ("api-reference/openapi.json", "docs.json"):
+        for name in ("api-reference/openapi.json", "api-reference/inference-supplement.json", "docs.json"):
             shutil.copyfile(ROOT / name, root / name)
+
+    def test_documented_inference_operations_survive_sync(self):
+        self.spec["paths"].pop("/v1/embeddings", None)
+        self.spec["paths"].pop("/v1/messages", None)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.prepare_sync(root)
+            result = self.run_sync(self.spec, root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            generated = json.loads((root / "api-reference/openapi.json").read_text())
+            for path in ("/v1/embeddings", "/v1/messages"):
+                self.assertIn("post", generated["paths"][path])
+                self.assertIn("POST " + path, (root / "docs.json").read_text())
+            self.assertEqual(self.dangling_refs(generated), set())
+
+    def test_supplied_operation_takes_precedence_over_supplement(self):
+        from openapi_contract import supplement_inference_contract
+
+        operation = {"description": "Authoritative operation"}
+        spec = {"paths": {"/v1/messages": {"post": operation}}}
+        supplement = json.loads((ROOT / "api-reference/inference-supplement.json").read_text())
+        supplement_inference_contract(spec, supplement)
+        self.assertIs(spec["paths"]["/v1/messages"]["post"], operation)
+
+    def test_no_unannounced_platform_url_in_reference(self):
+        self.assertNotIn("base URL will be announced", json.dumps(self.spec))
 
     def test_published_contract(self):
         for name in ("openapi.json", "cloud-platform-openapi.json"):

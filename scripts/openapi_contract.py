@@ -104,3 +104,45 @@ def validate_contract(spec):
         check_security(security, location)
         if (method, path) == PUBLIC_EMAIL_VERIFICATION and security and {} not in security:
             raise ValueError(f"{location}: email verification must allow anonymous access")
+
+
+def supplement_inference_contract(spec, supplement):
+    """Fill documented inference operations absent from the supplied schema.
+
+    Prefer supplied operations when they become available. The supplement is
+    intentionally limited to the core fields covered by the public guides.
+    """
+    added = False
+    for path, path_item in supplement["paths"].items():
+        target = spec["paths"].setdefault(path, {})
+        for method, operation in path_item.items():
+            if method not in target:
+                target[method] = operation
+                added = True
+    if added:
+        schemas = spec.setdefault("components", {}).setdefault("schemas", {})
+        for name, schema in supplement["components"]["schemas"].items():
+            schemas.setdefault(name, schema)
+
+
+def update_legacy_descriptions(spec):
+    """Keep migration notices useful after the replacement reference is available."""
+    ita = spec["paths"].get("/v1/attestation/ita-token", {}).get("get")
+    if ita is not None:
+        ita["description"] = (
+            "Get Intel Trust Authority signed attestation tokens for Gateway "
+            "and compatible model evidence. This endpoint allows requests "
+            "without credentials."
+        )
+    old = "**Deprecated:** this endpoint is moving to cloud-platform at the same path; the cloud-platform base URL will be announced. Behaviour may differ in edge cases."
+    new = (
+        "**Legacy reference:** use the current Cloud Platform API reference at "
+        "https://docs.near.ai/api-reference/cloud-platform/introduction for account "
+        "and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration "
+        "for removed endpoints and authentication changes. This entry is retained "
+        "for migration and is not a statement of current availability."
+    )
+    for _, _, operation in operations(spec):
+        description = operation.get("description", "")
+        if old in description:
+            operation["description"] = description.replace(old, new)
