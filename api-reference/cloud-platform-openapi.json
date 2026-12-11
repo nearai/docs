@@ -240,7 +240,7 @@
                 "type": "string"
               },
               "signed_message": {
-                "$ref": "#/components/schemas/NearSignedMessageJson"
+                "$ref": "#/components/schemas/NearSignedMessage"
               }
             },
             "required": [
@@ -308,15 +308,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "farm_price_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "farm_product_id": {
-            "type": "string"
-          },
           "near_account_id": {
             "type": "string"
           },
@@ -345,7 +336,6 @@
           "binding_terms_version",
           "network_id",
           "contract_id",
-          "farm_product_id",
           "credit_nano_usd_per_reward_unit"
         ],
         "type": "object"
@@ -374,6 +364,13 @@
           "recipient"
         ],
         "type": "object"
+      },
+      "BindingStatus": {
+        "enum": [
+          "bound",
+          "unbound"
+        ],
+        "type": "string"
       },
       "CompletedTransfer": {
         "allOf": [
@@ -548,16 +545,19 @@
         "properties": {
           "amount": {
             "format": "int64",
+            "minimum": 1,
             "type": [
               "integer",
               "null"
             ]
           },
           "memo": {
+            "description": "Up to 2,000 UTF-8 bytes.",
             "type": "string"
           },
           "metadata": {
             "additionalProperties": {},
+            "description": "Up to 16 KiB of compact JSON and 16 levels below the root.",
             "propertyNames": {
               "type": "string"
             },
@@ -571,6 +571,7 @@
           },
           "recipient_cumulative": {
             "format": "int64",
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -581,7 +582,7 @@
             "type": "string"
           },
           "source_credit_type": {
-            "type": "string"
+            "$ref": "#/components/schemas/TransferSource"
           }
         },
         "required": [
@@ -1028,6 +1029,16 @@
         ],
         "type": "object"
       },
+      "LedgerError": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ErrorResponse"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        ]
+      },
       "ListApiKeysResponse": {
         "description": "Paginated API keys list response",
         "properties": {
@@ -1286,36 +1297,6 @@
             "type": "string"
           },
           "state": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "accountId",
-          "publicKey",
-          "signature"
-        ],
-        "type": "object"
-      },
-      "NearSignedMessageJson": {
-        "description": "Signed message from wallet (NEP-413 SignedMessage)",
-        "properties": {
-          "accountId": {
-            "description": "NEAR account ID (e.g., \"alice.near\")",
-            "type": "string"
-          },
-          "publicKey": {
-            "description": "Public key used to sign (e.g., \"ed25519:...\")",
-            "type": "string"
-          },
-          "signature": {
-            "description": "Base64-encoded signature",
-            "type": "string"
-          },
-          "state": {
-            "description": "Optional state for browser wallets",
             "type": [
               "string",
               "null"
@@ -1675,12 +1656,9 @@
         "type": "object"
       },
       "OrganizationStakingState": {
-        "additionalProperties": {
-          "description": "When bound, the source fields also appear at the top level for compatibility."
-        },
         "properties": {
           "binding_status": {
-            "type": "string"
+            "$ref": "#/components/schemas/BindingStatus"
           },
           "can_bind": {
             "type": "boolean"
@@ -2236,17 +2214,12 @@
       "StakingEvidence": {
         "description": "Evidence kept with a transfer of `staking_farm` credits.",
         "properties": {
-          "chain_accrual_cutoff": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "own_earned_total": {
             "format": "int64",
             "type": "integer"
           },
           "sync_observed_at": {
+            "format": "date-time",
             "type": [
               "string",
               "null"
@@ -2270,20 +2243,8 @@
           "enabled": {
             "type": "boolean"
           },
-          "farm_price_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "farm_product_id": {
-            "type": "string"
-          },
           "network_id": {
             "type": "string"
-          },
-          "selected_org_binding_enabled": {
-            "type": "boolean"
           },
           "sync_staleness_seconds": {
             "format": "int64",
@@ -2292,10 +2253,8 @@
         },
         "required": [
           "enabled",
-          "selected_org_binding_enabled",
           "network_id",
           "contract_id",
-          "farm_product_id",
           "credit_nano_usd_per_reward_unit",
           "sync_staleness_seconds"
         ],
@@ -2304,20 +2263,15 @@
       "StakingFarmStateResponse": {
         "properties": {
           "accumulated_reward_units_24": {
+            "pattern": "^[0-9]+$",
             "type": [
               "string",
               "null"
             ]
           },
-          "active_positions": {},
           "bound_at": {
+            "format": "date-time",
             "type": "string"
-          },
-          "bound_by_user_id": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "contract_id": {
             "type": "string"
@@ -2333,35 +2287,8 @@
               "null"
             ]
           },
-          "farm_price_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "farm_product_id": {
-            "type": "string"
-          },
-          "last_sync_error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "last_synced_at": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "last_synced_credit_nano_usd": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "last_synced_reward_units_24": {
+            "format": "date-time",
             "type": [
               "string",
               "null"
@@ -2377,15 +2304,17 @@
             "type": "string"
           },
           "pending_reward_units_24": {
+            "pattern": "^[0-9]+$",
             "type": [
               "string",
               "null"
             ]
           },
           "sync_status": {
-            "type": "string"
+            "$ref": "#/components/schemas/SyncStatus"
           },
           "total_earned_reward_units_24": {
+            "pattern": "^[0-9]+$",
             "type": [
               "string",
               "null"
@@ -2398,12 +2327,19 @@
           "near_account_id",
           "network_id",
           "contract_id",
-          "farm_product_id",
           "credit_nano_usd_per_reward_unit",
-          "sync_status",
-          "active_positions"
+          "sync_status"
         ],
         "type": "object"
+      },
+      "SyncStatus": {
+        "enum": [
+          "never_synced",
+          "synced",
+          "stale",
+          "failed"
+        ],
+        "type": "string"
       },
       "TokenExchangeResponse": {
         "description": "The tokens of a completed sign-in and the account they belong to.",
@@ -2517,7 +2453,7 @@
             ]
           },
           "allowed_source_types": {
-            "description": "Allowed sources: payment, staking_farm and grant. Null adds no restriction.",
+            "description": "For organization policy, null permits payment and staking_farm. Grant requires explicit inclusion.\nFor credential constraints, null adds no restriction to organization policy.",
             "items": {
               "type": "string"
             },
@@ -2554,6 +2490,7 @@
           },
           "created_at": {
             "description": "The stored text, unchanged: parsing it could drop trailing fractional zeros.",
+            "format": "date-time",
             "type": "string"
           },
           "delivered": {
@@ -2593,19 +2530,11 @@
             "format": "uuid",
             "type": "string"
           },
-          "schema_version": {
-            "format": "int64",
-            "type": "integer"
-          },
           "sender_organization_id": {
             "format": "uuid",
             "type": "string"
           },
           "source_credit_type": {
-            "type": "string"
-          },
-          "source_limit_id": {
-            "format": "uuid",
             "type": "string"
           }
         },
@@ -2619,9 +2548,7 @@
           "memo",
           "metadata",
           "created_at",
-          "source_limit_id",
-          "delivered",
-          "schema_version"
+          "delivered"
         ],
         "type": "object"
       },
@@ -2642,6 +2569,13 @@
           "before_id"
         ],
         "type": "object"
+      },
+      "TransferDirection": {
+        "enum": [
+          "incoming",
+          "outgoing"
+        ],
+        "type": "string"
       },
       "TransferHistory": {
         "description": "`GET …/credit/transfers`.",
@@ -2678,6 +2612,14 @@
             "$ref": "#/components/schemas/NoOpTransfer"
           }
         ]
+      },
+      "TransferSource": {
+        "enum": [
+          "payment",
+          "staking_farm",
+          "grant"
+        ],
+        "type": "string"
       },
       "UpdateApiKeyRequest": {
         "description": "Request to update an API key. Every field is optional; omitted fields are unchanged.",
@@ -3556,7 +3498,7 @@
       },
       "organization_credential": {
         "bearerFormat": "Organization credential",
-        "description": "Organization credential, sent as `Authorization: Bearer <token>`. Its permissions and constraints limit credit operations.",
+        "description": "An organization owner can issue a credential with POST /v1/organizations/{org_id}/credentials when credential management is enabled. Send it as `Authorization: Bearer <token>`. Its permissions and constraints limit credit operations.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -3854,7 +3796,7 @@
     },
     "/v1/auth/revoke": {
       "post": {
-        "description": "Revokes the credential sent in the `Authorization` header, so a holder whose credential leaked can end it with the credential alone. An API key is deleted; a session token or refresh token ends that session and the user's other sessions stay. The request takes no body and cannot revoke any other credential. Repeating the request with the revoked credential is refused with 401.",
+        "description": "Revokes the credential sent in the `Authorization` header, so a holder whose credential leaked can end it with the credential alone. An API key is deleted; a session token or refresh token ends that session and the user's other sessions stay. The request takes no body and cannot revoke any other credential. For an organization credential, the revoked field is org_credential. Repeating the request with the revoked credential is refused with 401.",
         "operationId": "revoke_credential",
         "responses": {
           "200": {
@@ -4583,7 +4525,7 @@
     },
     "/v1/organizations/{org_id}/credit/transfer": {
       "post": {
-        "description": "Requires an organization owner user access token or an organization credential with credits:transfer. Sending must be enabled for the organization. Amounts are integer nano-USD (10^-9 USD). Choose exactly one mode: a positive amount with an Idempotency-Key header, or a nonnegative recipient_cumulative target with payout_program and no Idempotency-Key. Cumulative mode sends only the difference from the amount already paid to that recipient under the program; a met target is a no-op. Retry a fixed transfer with the same key and identical terms; changed terms return 409. Source types are payment, staking_farm and grant, subject to policy and credential constraints. Memo and metadata are visible to both parties.",
+        "description": "Requires an organization owner user access token or an organization credential with credits:transfer. Sending must be enabled for the organization. Amounts are integer nano-USD (10^-9 USD). Choose exactly one mode: a positive amount with an Idempotency-Key header, or a nonnegative recipient_cumulative target with payout_program and no Idempotency-Key. Cumulative mode sends only the difference from the amount already paid to that recipient under the program; a met target is a no-op. Retry a fixed transfer with the same key and identical terms; changed terms return 409. Source types are payment, staking_farm and grant, subject to policy and credential constraints. Organization policy must explicitly enable grant. Completed transfers are irreversible. Received credits settle unpaid debt first and cannot be sent onward. Memo and metadata are visible to both parties.",
         "operationId": "create_credit_transfer",
         "parameters": [
           {
@@ -4646,9 +4588,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Invalid request."
+            "description": "Invalid request. Malformed path or query parameters can return plain text."
           },
           "401": {
             "content": {
@@ -4658,7 +4605,7 @@
                 }
               }
             },
-            "description": "Missing or invalid credential."
+            "description": "Missing or invalid user access token."
           },
           "403": {
             "content": {
@@ -4668,7 +4615,7 @@
                 }
               }
             },
-            "description": "The caller lacks permission or the operation is disabled."
+            "description": "Read error.type: credential_refused for an invalid organization credential or insufficient permission, or sender_not_enabled when sending is disabled."
           },
           "404": {
             "content": {
@@ -4688,27 +4635,37 @@
                 }
               }
             },
-            "description": "Conflicting idempotency terms, insufficient capacity or a transfer limit was reached."
+            "description": "Read error.type: idempotency_conflict, insufficient_posted_capacity, sender_not_reconciled, capacity_overflow, organization_transfer_limit_exceeded or credential_transfer_limit_exceeded."
           },
           "429": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/LedgerError"
                 }
               }
             },
-            "description": "Transfer rate limit reached."
+            "description": "Transfer rate limit (error.type = transfer_rate_limited) or request rate limit (code)."
           },
           "503": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/LedgerError"
                 }
               }
             },
-            "description": "The operation could not be completed."
+            "description": "Operation unavailable (error.type) or service busy (code)."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -4727,7 +4684,7 @@
     },
     "/v1/organizations/{org_id}/credit/transfer/capacity": {
       "get": {
-        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns current balances, budgets, source limits and sending capability in nano-USD. This is a snapshot, not a reservation; a subsequent transfer may be refused if capacity or permissions change.",
+        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns current balances, budgets, source limits and sending capability in nano-USD. Capacity and sending use posted credit. Sync staking rewards first. Uncapped budgets are the signed 64-bit maximum minus prior spending. Use lossless integer parsing for nano-USD values in JavaScript. This is a snapshot, not a reservation; a subsequent transfer may be refused if capacity or permissions change.",
         "operationId": "get_credit_transfer_capacity",
         "parameters": [
           {
@@ -4758,9 +4715,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Invalid request."
+            "description": "Invalid request. Malformed path or query parameters can return plain text."
           },
           "401": {
             "content": {
@@ -4770,7 +4732,7 @@
                 }
               }
             },
-            "description": "Missing or invalid credential."
+            "description": "Missing or invalid user access token."
           },
           "403": {
             "content": {
@@ -4780,7 +4742,7 @@
                 }
               }
             },
-            "description": "The caller lacks permission or the operation is disabled."
+            "description": "Read error.type: credential_refused for an invalid organization credential or insufficient permission, or sender_not_enabled when sending is disabled."
           },
           "404": {
             "content": {
@@ -4792,15 +4754,35 @@
             },
             "description": "The requested resource is unavailable."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request rate limit reached."
+          },
           "503": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/LedgerError"
                 }
               }
             },
-            "description": "The operation could not be completed."
+            "description": "Operation unavailable (error.type) or service busy (code)."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -4819,7 +4801,7 @@
     },
     "/v1/organizations/{org_id}/credit/transfers": {
       "get": {
-        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns transfers visible to the organization. Amounts are nano-USD. Send both fields of next_cursor as before_time and before_id to fetch the next page. Incoming records omit the sender snapshot, staking evidence and idempotency key.",
+        "description": "Requires an organization owner user access token or an organization credential with credits:read. Returns transfers visible to the organization. Amounts are nano-USD. Send both fields of next_cursor as before_time and before_id to fetch the next page. Every non-empty page includes a cursor. Stop on an empty page. Incoming records omit the sender snapshot, staking evidence and idempotency key.",
         "operationId": "list_credit_transfers",
         "parameters": [
           {
@@ -4833,7 +4815,7 @@
             }
           },
           {
-            "description": "Filter by idempotency key.",
+            "description": "Match outgoing transfers by their idempotency key.",
             "in": "query",
             "name": "idempotency_key",
             "required": false,
@@ -4877,7 +4859,7 @@
             "name": "direction",
             "required": false,
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/TransferDirection"
             }
           }
         ],
@@ -4898,9 +4880,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Invalid request."
+            "description": "Invalid request. Malformed path or query parameters can return plain text."
           },
           "401": {
             "content": {
@@ -4910,7 +4897,7 @@
                 }
               }
             },
-            "description": "Missing or invalid credential."
+            "description": "Missing or invalid user access token."
           },
           "403": {
             "content": {
@@ -4920,7 +4907,7 @@
                 }
               }
             },
-            "description": "The caller lacks permission or the operation is disabled."
+            "description": "Read error.type: credential_refused for an invalid organization credential or insufficient permission, or sender_not_enabled when sending is disabled."
           },
           "404": {
             "content": {
@@ -4932,15 +4919,35 @@
             },
             "description": "The requested resource is unavailable."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request rate limit reached."
+          },
           "503": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/LedgerError"
                 }
               }
             },
-            "description": "The operation could not be completed."
+            "description": "Operation unavailable (error.type) or service busy (code)."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -5000,9 +5007,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Invalid request."
+            "description": "Invalid request. Malformed path or query parameters can return plain text."
           },
           "401": {
             "content": {
@@ -5012,7 +5024,7 @@
                 }
               }
             },
-            "description": "Missing or invalid credential."
+            "description": "Missing or invalid user access token."
           },
           "403": {
             "content": {
@@ -5022,7 +5034,7 @@
                 }
               }
             },
-            "description": "The caller lacks permission or the operation is disabled."
+            "description": "Read error.type: credential_refused for an invalid organization credential or insufficient permission, or sender_not_enabled when sending is disabled."
           },
           "404": {
             "content": {
@@ -5034,15 +5046,35 @@
             },
             "description": "The requested resource is unavailable."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request rate limit reached."
+          },
           "503": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/LedgerError"
                 }
               }
             },
-            "description": "The operation could not be completed."
+            "description": "Operation unavailable (error.type) or service busy (code)."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -6186,7 +6218,7 @@
     },
     "/v1/organizations/{org_id}/staking/farm": {
       "get": {
-        "description": "Requires an active organization membership and a user access token. Set include_binding_state=true to receive binding capabilities even when no wallet is bound. When bound, source fields also appear at the top level for compatibility. Credit amounts are in nano-USD; reward-unit strings use 24 decimal places.",
+        "description": "Requires an active organization membership and a user access token. Set include_binding_state=true to receive binding capabilities even when no wallet is bound. Read the bound wallet details from source. Credit amounts are in nano-USD; reward units are unsigned base-10 integer strings scaled by 10^24, with no decimal point.",
         "operationId": "get_organization_staking_farm",
         "parameters": [
           {
@@ -6200,7 +6232,7 @@
             }
           },
           {
-            "description": "Return the unbound capability envelope instead of the legacy missing-source 404.",
+            "description": "Compatibility option. Set true to read binding capabilities for an unbound organization.",
             "in": "query",
             "name": "include_binding_state",
             "required": false,
@@ -6260,6 +6292,16 @@
             },
             "description": "The requested resource is unavailable."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request rate limit reached."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6269,6 +6311,26 @@
               }
             },
             "description": "The operation could not be completed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service busy."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -6284,7 +6346,7 @@
     },
     "/v1/organizations/{org_id}/staking/farm/bind": {
       "post": {
-        "description": "Requires a user access token from an owner or admin of the organization. The binding is permanent. First send phase=prepare with near_account_id. Sign the returned payload using NEP-413, then send phase=confirm with challenge_id, signed_message, acknowledged_terms_version matching binding_terms_version, and a UUID idempotency_key. Confirmation links the wallet and grants its user organization Admin membership, preserving existing owner membership.",
+        "description": "Requires a user access token from an owner or admin of the organization. Postpay organizations cannot bind. The binding is permanent and fixes the credit conversion rate. Fractions of a nano-USD are discarded. First send phase=prepare with near_account_id. Sign the returned payload using NEP-413, then send phase=confirm with challenge_id, signed_message, acknowledged_terms_version matching binding_terms_version, and a UUID idempotency_key in the JSON body. Confirmation links the wallet and grants its user organization Admin membership, preserving existing owner membership.",
         "operationId": "bind_organization_staking_farm",
         "parameters": [
           {
@@ -6325,9 +6387,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Invalid request."
+            "description": "Invalid JSON or invalid_binding_proof."
           },
           "401": {
             "content": {
@@ -6367,17 +6434,37 @@
                 }
               }
             },
-            "description": "Binding is unavailable or the organization or wallet already has a conflicting binding."
+            "description": "Read error.type: staking_binding_unavailable or staking_farm_source_conflict."
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected a JSON content type."
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid binding request fields."
           },
           "429": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/LedgerError"
                 }
               }
             },
-            "description": "Too many binding attempts."
+            "description": "Too many binding attempts (error.type = binding_rate_limited) or request rate limit (code)."
           },
           "500": {
             "content": {
@@ -6388,6 +6475,26 @@
               }
             },
             "description": "The operation could not be completed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service busy."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -6403,7 +6510,7 @@
     },
     "/v1/organizations/{org_id}/staking/farm/sync": {
       "post": {
-        "description": "Requires a user access token from an owner or admin of the organization. Refreshes rewards and credits for the bound wallet. Send no request body. Bind a wallet first when selected_org_binding_enabled is true; otherwise an unbound source can be created only for the NEAR-authenticated user's default organization. Credit amounts are in nano-USD.",
+        "description": "Requires a user access token from an owner or admin of the organization. Refreshes rewards and credits for the bound wallet. Send no request body. Bind first if syncing returns staking_farm_not_bound. Check sync_status even on HTTP 200. A failed sync can return the previously posted credit. Credit amounts are in nano-USD.",
         "operationId": "sync_organization_staking_farm",
         "parameters": [
           {
@@ -6478,6 +6585,16 @@
             },
             "description": "A wallet must be bound first, or the binding conflicts."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request rate limit reached."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6487,6 +6604,26 @@
               }
             },
             "description": "The operation could not be completed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service busy."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
@@ -7502,6 +7639,16 @@
             },
             "description": "Missing or invalid credential."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request rate limit reached."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -7511,6 +7658,26 @@
               }
             },
             "description": "The operation could not be completed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service busy."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request deadline exceeded."
           }
         },
         "security": [
