@@ -1,0 +1,86 @@
+---
+title: "Verification FAQ"
+sidebarTitle: "FAQ"
+description: "Learn what a verified reply proves, which checks to run before sending a prompt, and how to handle missing evidence."
+---
+
+## Getting started
+
+### How can I check that a trusted execution environment handled my request?
+
+For Chat Completions, check the services before sending your prompt and the signature after receiving the reply.
+
+1. Verify the hardware evidence (attestation) for both the Gateway and the model service. If you require a trusted execution environment (TEE) for the model, proceed only when its evidence passes verification.
+2. Check that your HTTPS connection reaches the verified Gateway. Select a verified model key for the request.
+3. Verify the signed receipt against the exact request and response bytes. If you require a model signature, check that the signer matches the model key you selected.
+
+[Verify with the SDK](/cloud/verification/verify-with-sdk) shows how to run these checks. A verified receipt identifies the signing key. It cannot tell you whether the answer is correct.
+
+### Can I check a model without writing code?
+
+Yes. Open the [Verification Center](/cloud/verification/verification-center) to inspect current evidence without an API key. **Verified** beside the model name means both services passed. **Gateway verified** covers only the Gateway.
+
+If you have a receipt link, you can also check its signature in the browser. To confirm that the signed hashes match the exact request and reply, run response verification in the application that sent the request.
+
+### Does my OpenAI-compatible client verify requests automatically?
+
+OpenAI compatibility alone does not guarantee these checks. Standard HTTPS encrypts the connection and authenticates the server's certificate. Use the [NEAR AI Inference SDK](/cloud/inference-sdk) or implement the [verification steps](/cloud/verification) in your client. With the SDK, explicitly call `verifyResponse` or its equivalent after receiving the full reply.
+
+[Gateway TLS binding](/cloud/verification/cloud-api/tls) checks that the connection uses the public key in the Gateway's attestation. This requires access to the peer certificate, which browser Fetch does not expose.
+
+### Can the Gateway read my prompt?
+
+With HTTPS alone, the Gateway decrypts the request inside its TEE. With [end-to-end encrypted Chat Completions](/cloud/guides/e2ee-chat-completions) v4, your client encrypts the prompt for the verified model key. The Gateway forwards the encrypted request and reply. It still sees metadata such as the model ID, whether you requested streaming, and token usage.
+
+Attestation alone cannot tell you how long data is retained or what your own application logs.
+
+## Understanding the evidence
+
+### Why did I get a Gateway signature instead of a model signature?
+
+The Gateway can sign a Chat reply when it changes the bytes it forwards, for example when it resolves a model alias or removes usage data from stream events. The SDK also expects Gateway signatures for the Responses and Messages APIs.
+
+Check the [verified receipt](/cloud/verification/cloud-api/response-signatures) before accepting the reply.
+
+- `gateway` means the Gateway signed the exchange. This does not establish that the model signed it.
+- `provider_tee` means the model service signed the exchange with the key selected for your request. Require this result if your application needs a model signature.
+
+### Why are there multiple attestation reports for one model?
+
+Several instances can serve the same model. Verify every [model report](/cloud/verification/cloud-api/model-attestations) before selecting a key. Keep all verified reports matching the selected signing address and algorithm. When instances share a signing key, the signature alone cannot identify which instance handled your request.
+
+### Why did attestation pass when the SDK says provenance was not checked?
+
+Attestation ties the reported measurements to hardware evidence. Your application decides which software releases those measurements must match.
+
+In JavaScript, `deploymentProvenance` is `not_checked` when you have not supplied a deployment verifier. Configure a [verification policy](/cloud/verification/reference/verification-policy) to require approved measurements. Use [image provenance](/cloud/verification/cloud-api/image-provenance) to check how each required software image was built.
+
+### Can I verify the exact model weights that produced my reply?
+
+A signed model ID and a verified inference engine image are insufficient on their own. For [weights loaded separately](/cloud/verification/cloud-api/model-attestations), you need a cryptographic hash of the weights and evidence linking that hash to the running service. Compare the hash with the version you trust. If that evidence is missing, treat the weights as unverified.
+
+## Integration and troubleshooting
+
+### Can I verify replies through my own proxy?
+
+Yes. Forward the model, attestation, inference, and signature requests. Preserve the exact request and response bodies, model routing and encryption headers, and identifiers. Parsing and rewriting JSON can change the signed bytes even when the text looks identical.
+
+If the proxy terminates TLS, your client sees the proxy's certificate. The proxy must perform any required [Gateway TLS binding](/cloud/verification/cloud-api/tls) on its own connection to the Gateway.
+
+### When can I verify a streamed reply?
+
+Consume the entire stream, then use the same SDK client and completion ID to [verify the response](/cloud/verification/verify-with-sdk#adapt-the-flow). The signature covers the complete stream, including event boundaries. If your application requires verified output, wait for verification to pass before acting on a tool call or using the reply.
+
+### How often should I refresh attestation evidence?
+
+Set the maximum age in your [verification policy](/cloud/verification/reference/verification-policy). For example, you can reuse verified evidence for up to ten minutes if your policy allows it. Set the SDK's attestation cache lifetime to zero to verify before every request.
+
+Check the verified Gateway TLS public key on each new connection. If the key changes, reject the connection and verify fresh evidence before sending credentials or request data. Each reply still needs its own signature check.
+
+### What should I do if verification fails?
+
+| What happened | What to do |
+| --- | --- |
+| Required model evidence is missing | Check the model ID and whether the model supports NEAR attestation. Stop before sending the prompt if you cannot verify the model. |
+| The receipt is unavailable | Check the response ID and use credentials from the original workspace. If the signature may still be pending, briefly retry the [signature lookup](/cloud/verification/cloud-api/response-signatures) with the same ID. Do not repeat inference. If the receipt remains unavailable, treat the reply as unverified. |
+| A hash or signer differs | Reject the reply. Check for changes to the request body, stream framing, or response body. Compare the signer with the verified key for the expected signature kind. |
