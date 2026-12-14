@@ -5,6 +5,7 @@
     "build": "node scripts/build-preview.mjs"
   },
   "dependencies": {
+    "micromark": "4.0.3",
     "tangly": "0.7.0"
   },
   "engines": {

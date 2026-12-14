@@ -9,15 +9,41 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { micromark } from 'micromark'
 
 function slug(text) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
+// The preview sidebar and pagination only follow explicit page entries.
+function includeGroupRoots(groups = []) {
+  for (const group of groups) {
+    if (!Array.isArray(group.pages)) continue
+
+    if (group.root && !group.pages.includes(group.root)) {
+      group.pages.unshift(group.root)
+    }
+    includeGroupRoots(group.pages)
+  }
+}
+
+// The renderer reads unions from anyOf and looks for items on the array
+// branch. Keep shared constraints and annotations on the enclosing schema.
+function expandTypeUnion(_key, value) {
+  if (!Array.isArray(value?.type) || value.anyOf) return value
+
+  const { type: types, items, ...schema } = value
+  schema.anyOf = types.map(type => type === 'array' ? { type, items } : { type })
+  return schema
+}
+
 // The preview renderer expects page paths in the sidebar. Generate a page for
 // each operation in the configured order, keeping the original guides in place.
 function prepareReference(tab, root) {
-  const spec = JSON.parse(readFileSync(tab.openapi.source ?? tab.openapi, 'utf8'))
+  const specPath = join(root, tab.openapi.source ?? tab.openapi)
+  const spec = JSON.parse(readFileSync(specPath, 'utf8'), expandTypeUnion)
+  writeFileSync(specPath, JSON.stringify(spec))
+
   const prefix = slug(tab.openapi.directory ?? tab.tab)
 
   for (const group of tab.groups) {
@@ -56,7 +82,13 @@ try {
     cpSync(path, join(root, path), { recursive: true })
   }
 
+  if (config.banner?.content) {
+    // The banner expects inline HTML.
+    config.banner.content = micromark(config.banner.content).replace(/^<p>|<\/p>$/g, '')
+  }
+
   for (const tab of config.navigation.tabs) {
+    includeGroupRoots(tab.groups)
     if (tab.openapi) prepareReference(tab, root)
   }
   writeFileSync(join(root, 'docs.json'), JSON.stringify(config))
