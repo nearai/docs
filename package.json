@@ -1,0 +1,13 @@
+{
+  "name": "docs-preview",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-preview.mjs"
+  },
+  "dependencies": {
+    "tangly": "0.7.0"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
