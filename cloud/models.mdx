@@ -8,9 +8,11 @@ NEAR AI Cloud provides access to leading AI models, each optimized for different
 
 The [model catalog](https://near.ai/models) labels every model with one of three privacy tiers:
 
-- **Confidential TEE** (marked <span className="doc-badge">Confidential TEE</span>) models run on NEAR AI's own GPU fleet inside [Trusted Execution Environments](/cloud/private-inference). They support [attestation, signatures, and verification](/cloud/verification), and nobody, not even NEAR, can see your prompts or outputs.
+- **Confidential TEE** (marked <span className="doc-badge">Confidential TEE</span>) models run on NEAR AI's own GPU fleet inside [Trusted Execution Environments](/cloud/private-inference). Use [attestation and response verification](/cloud/verification) to check the model evidence and the signer for your request.
 - **3P Confidential TEE** models run inside a third-party provider's Trusted Execution Environment. Their provider is listed as **Attested 3P**. The request path to the provider's enclave is encrypted. The Inference SDK's built-in verification for these models covers the NEAR AI Gateway. To check the model deployment itself, follow the provider's verification procedure, such as the [Chutes verification guide](https://github.com/chutesai/chutes-api/blob/main/docs/tee-verification.md).
 - **Incognito** models (OpenAI, Anthropic, Gemini, and others) are routed through the NEAR AI Gateway, which runs in a TEE, and sent to the provider under NEAR AI's provider account. Your NEAR AI credentials are not forwarded to the provider. The model itself runs on the provider's infrastructure, outside a TEE, so the TEE privacy and verifiability guarantees do not extend to the upstream provider.
+
+See [privacy by model tier and client mode](/cloud/private-inference#privacy-by-model-tier) for plaintext access, E2EE support, and verification boundaries.
 
 <div className="doc-lead">
   <a className="doc-button" href="https://near.ai/models" target="_blank" rel="noreferrer">Browse Model Catalog →</a>
