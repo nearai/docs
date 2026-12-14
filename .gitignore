@@ -7,7 +7,7 @@
 .env.local
 npm-debug.log*
 
-# Static preview
+# Documentation preview
 /node_modules/
 /.preview-*/
 /dist/

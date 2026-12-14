@@ -1,13 +1,3 @@
 {
-  "framework": null,
-  "installCommand": "npm ci --ignore-scripts",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "git": { "deploymentEnabled": { "main": false } },
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    }
-  ]
+  "git": { "deploymentEnabled": false }
 }

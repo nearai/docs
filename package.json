@@ -2,11 +2,11 @@
   "name": "nearai-docs",
   "private": true,
   "scripts": {
-    "build": "node scripts/build-preview.mjs"
+    "build": "node scripts/build-preview.mjs",
+    "start": "cd dist && mint dev --no-open --telemetry=false --port ${PORT:-3000}"
   },
   "dependencies": {
-    "micromark": "4.0.3",
-    "tangly": "0.7.0"
+    "mint": "4.2.1200"
   },
   "engines": {
     "node": "24.x"
