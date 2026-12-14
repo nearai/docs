@@ -13,8 +13,8 @@ Check the tier in the [model catalog](/cloud/models) before sending sensitive da
 | Model tier | Where prompts are processed | Inference SDK verification | Model E2EE and response signer |
 | --- | --- | --- | --- |
 | Confidential TEE | A NEAR model TEE. Without model E2EE, the Gateway also processes plaintext. | Gateway evidence and, for supported models, model evidence. Response verification is an explicit step. | Supported NEAR vLLM Chat models can use E2EE to a verified model key. Require a `provider_tee` receipt when model-side signing is needed. |
-| 3P Confidential TEE | A third-party model TEE reached through the Gateway. | Built-in verification covers the Gateway. Independently check model evidence using the provider's procedure. | Leave the SDK's NEAR model E2EE disabled. A Gateway receipt does not verify the third-party model deployment. |
-| Incognito | The upstream model provider receives the prompt outside a model TEE. | Gateway verification only. | Leave model E2EE disabled. A `gateway` receipt authenticates the Gateway's record, not upstream enclave execution. |
+| 3P Confidential TEE | The Gateway can read the prompt in plaintext before forwarding it to the third-party provider's model TEE. | Built-in verification covers the Gateway. Independently check model evidence using the provider's procedure. | Leave the SDK's NEAR model E2EE disabled. A Gateway receipt does not verify the third-party model deployment. |
+| Incognito | The Gateway can read the prompt in plaintext before forwarding it to the provider, which processes it outside a model TEE. | Gateway verification only. | Leave model E2EE disabled. A `gateway` receipt authenticates the Gateway's record, not upstream enclave execution. |
 
 Incognito isolates your NEAR AI credentials from the upstream provider. It does not anonymize information you put in a prompt. Consult the applicable provider terms before sending sensitive data.
 
