@@ -1,9 +1,5 @@
 {
-  "build": {
-    "buildCommand": "npm run build"
-  },
   "deploy": {
-    "startCommand": "npm start -- --host",
     "healthcheckPath": "/",
     "healthcheckTimeout": 600,
     "sleepApplication": true
