@@ -33,6 +33,9 @@ class OpenAPIContractTests(unittest.TestCase):
         for name in ("api-reference/openapi.json", "docs.json"):
             shutil.copyfile(ROOT / name, root / name)
 
+    def test_no_unannounced_platform_url_in_reference(self):
+        self.assertNotIn("base URL will be announced", json.dumps(self.spec))
+
     def test_published_contract(self):
         for name in ("openapi.json", "cloud-platform-openapi.json"):
             with self.subTest(spec=name):

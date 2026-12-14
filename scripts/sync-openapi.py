@@ -9,6 +9,7 @@ path, which puts Admin first. Listing endpoints explicitly keeps a sensible orde
 import json, os, sys, urllib.request
 from openapi_contract import (
     HTTP_METHODS, normalize_contract, prune_components, used_tags, validate_contract,
+    update_legacy_descriptions,
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -100,6 +101,9 @@ for path, path_item in list(spec["paths"].items()):
 dropped_tags = tags_before - used_tags(spec)
 if "tags" in spec:
     spec["tags"] = [t for t in spec["tags"] if t.get("name") not in dropped_tags]
+
+if not CLOUD_PLATFORM:
+    update_legacy_descriptions(spec)
 
 normalize_contract(spec)
 # Keep only schemas reachable from remaining paths and security schemes in use.
