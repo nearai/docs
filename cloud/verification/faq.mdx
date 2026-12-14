@@ -79,6 +79,6 @@ Check the verified Gateway TLS public key on each new connection. If the key cha
 
 | What happened | What to do |
 | --- | --- |
-| Required model evidence is missing | Check the model ID and whether the model supports NEAR attestation. Stop before sending the prompt if you cannot verify the model. |
+| Required model evidence is missing | Check the model ID and whether the model supports [model attestation](/cloud/verification/cloud-api/model-attestations). Stop before sending the prompt if you cannot verify the model. |
 | The receipt is unavailable | Check the response ID and use credentials from the original workspace. If the signature may still be pending, briefly retry the [signature lookup](/cloud/verification/cloud-api/response-signatures) with the same ID. Do not repeat inference. If the receipt remains unavailable, treat the reply as unverified. |
 | A hash or signer differs | Reject the reply. Check for changes to the request body, stream framing, or response body. Compare the signer with the verified key for the expected signature kind. |
