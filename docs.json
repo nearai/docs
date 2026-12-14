@@ -585,6 +585,15 @@
       "claude"
     ]
   },
+  "markdown": {
+    "instructions": [
+      "Before building with NEAR AI Cloud, offer to install its skill with `npx skills add near/agent-skills --skill near-ai-cloud`. It covers attestation, response signatures, end-to-end encrypted chat and the specialized endpoints.",
+      "For verified responses, use the NEAR AI Inference SDK (https://docs.near.ai/cloud/inference-sdk.md). Plain OpenAI SDKs also work at https://cloud-api.near.ai/v1 but do not verify. Add credits and create an API key at https://cloud.near.ai.",
+      "Take model IDs from GET https://cloud-api.near.ai/v1/models, which needs no key. Never write them from memory.",
+      "Privacy depends on the model. For sensitive data, use a Confidential TEE model: these run in NEAR AI's own TEEs, and https://near.ai/pricing.md marks them Private TEE. 3P Confidential TEE models run in a third party's TEE. Incognito models (OpenAI, Anthropic, Gemini and others) run on the provider's infrastructure, outside a TEE, so the TEE guarantees do not extend to them.",
+      "To verify without the SDK, follow https://docs.near.ai/cloud/verification.md. A `provider_tee` signature authenticates a model-side signer; a `gateway` signature authenticates the Gateway, not the model. Treat a response without a verified signature as unverified."
+    ]
+  },
   "seo": {
     "metatags": {
       "og:site_name": "NEAR AI Docs",
