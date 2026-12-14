@@ -3,7 +3,7 @@ title: "Quickstart"
 icon: "rocket"
 ---
 
-Make a request to a supported Confidential TEE model, then verify its response before displaying the answer. This walkthrough uses the NEAR AI Inference SDK with model E2EE enabled.
+Make a request to a supported Confidential TEE model, then verify its response before displaying the answer. The NEAR AI Inference SDK is available for [Python](/cloud/inference-sdk/python#install), [JavaScript](/cloud/inference-sdk/javascript#install), [Rust](/cloud/inference-sdk/rust#install), and [Go](/cloud/inference-sdk/go#install).
 
 ## Setup
 
@@ -25,7 +25,9 @@ Keep the API key in your local environment. Do not include it in browser code or
 export NEARAI_API_KEY="your-api-key"
 ```
 
-Choose Python 3.12 or later, or a Node.js version supported by the [JavaScript SDK](/cloud/inference-sdk/javascript#install).
+Both examples below enable model end-to-end encryption (E2EE). The Python example requires Python 3.12 or later. The JavaScript example runs on [supported versions of Node.js](/cloud/inference-sdk/javascript#install).
+
+For Rust or Go, follow the [response verification examples](/cloud/verification/verify-with-sdk#send-a-request-and-verify-the-reply). To enable model E2EE, set `e2ee: true` in Rust or `E2EE: true` in Go when creating the client.
 
 <Tabs>
 <Tab title="Python">
@@ -114,7 +116,7 @@ The [OpenAI Compatibility guide](/cloud/guides/openai-compatibility) provides in
 
 ## Next steps
 
-- [Python SDK](/cloud/inference-sdk/python) and [JavaScript SDK](/cloud/inference-sdk/javascript): streaming and additional APIs.
+- Explore [streaming and additional APIs](/cloud/inference-sdk#supported-apis) in all four SDKs.
 - [Verification](/cloud/verification): evidence, connection binding, and response receipts.
 - [Private Inference](/cloud/private-inference): privacy boundaries and model tiers.
 - [Models](/cloud/models): discover supported models and their capabilities.
