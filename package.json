@@ -2,6 +2,7 @@
   "name": "nearai-docs",
   "private": true,
   "scripts": {
+    "check:links": "mint broken-links --telemetry=false",
     "build": "node scripts/build-preview.mjs",
     "start": "cd dist && mint dev --no-open --telemetry=false --port ${PORT:-3000}"
   },

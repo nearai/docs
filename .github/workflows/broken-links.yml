@@ -20,10 +20,14 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: package.json
+          cache: npm
 
-      - name: Install Mintlify CLI
-        run: npm i -g mint
+      - name: Install preview dependencies
+        run: npm ci --ignore-scripts
 
       - name: Check for broken links
-        run: mint broken-links
+        run: npm run check:links
+
+      - name: Build documentation preview
+        run: npm run build

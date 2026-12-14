@@ -8,10 +8,19 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+const content = [
+  'api-reference',
+  'cloud',
+  'favicon.svg',
+  'images',
+  'index.mdx',
+  'logo',
+  'style.css',
+];
 const staging = mkdtempSync('.preview-');
 
 try {
-  for (const entry of ['api-reference', 'cloud', 'favicon.svg', 'images', 'index.mdx', 'logo', 'style.css']) {
+  for (const entry of content) {
     cpSync(entry, join(staging, entry), { recursive: true });
   }
 
