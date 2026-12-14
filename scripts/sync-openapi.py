@@ -9,14 +9,14 @@ path, which puts Admin first. Listing endpoints explicitly keeps a sensible orde
 import json, os, sys, urllib.request
 from openapi_contract import (
     HTTP_METHODS, normalize_contract, prune_components, used_tags, validate_contract,
-    supplement_inference_contract, update_legacy_descriptions,
+    update_legacy_descriptions,
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get("OPENAPI_URL", "https://cloud-api.near.ai/api-docs/openapi.json")
 SPEC = "api-reference/openapi.json"
 TAG_ORDER = [  # unlisted tags are appended alphabetically
-    "Chat", "Responses", "Messages", "Embeddings", "Models", "Images", "Audio", "Rerank", "Score", "Decisions",
+    "Chat", "Responses", "Models", "Images", "Audio", "Rerank", "Score", "Decisions",
     "Privacy", "Attestation", "Users", "Organizations",
     "Organization Members", "Invitations", "Workspaces", "Usage", "Reporting",
     "Billing", "Staking Farm", "Services", "Health", "Feature Requests",
@@ -103,8 +103,6 @@ if "tags" in spec:
     spec["tags"] = [t for t in spec["tags"] if t.get("name") not in dropped_tags]
 
 if not CLOUD_PLATFORM:
-    with open("api-reference/inference-supplement.json") as f:
-        supplement_inference_contract(spec, json.load(f))
     update_legacy_descriptions(spec)
 
 normalize_contract(spec)

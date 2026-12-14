@@ -106,25 +106,6 @@ def validate_contract(spec):
             raise ValueError(f"{location}: email verification must allow anonymous access")
 
 
-def supplement_inference_contract(spec, supplement):
-    """Fill documented inference operations absent from the supplied schema.
-
-    Prefer supplied operations when they become available. The supplement is
-    intentionally limited to the core fields covered by the public guides.
-    """
-    added = False
-    for path, path_item in supplement["paths"].items():
-        target = spec["paths"].setdefault(path, {})
-        for method, operation in path_item.items():
-            if method not in target:
-                target[method] = operation
-                added = True
-    if added:
-        schemas = spec.setdefault("components", {}).setdefault("schemas", {})
-        for name, schema in supplement["components"]["schemas"].items():
-            schemas.setdefault(name, schema)
-
-
 def update_legacy_descriptions(spec):
     """Keep migration notices useful after the replacement reference is available."""
     ita = spec["paths"].get("/v1/attestation/ita-token", {}).get("get")

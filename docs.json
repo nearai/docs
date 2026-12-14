@@ -186,18 +186,6 @@
             ]
           },
           {
-            "group": "Messages",
-            "pages": [
-              "POST /v1/messages"
-            ]
-          },
-          {
-            "group": "Embeddings",
-            "pages": [
-              "POST /v1/embeddings"
-            ]
-          },
-          {
             "group": "Models",
             "pages": [
               "GET /v1/model/list",
