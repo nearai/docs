@@ -55,10 +55,6 @@ Attestation ties the reported measurements to hardware evidence. Your applicatio
 
 In JavaScript, `deploymentProvenance` is `not_checked` when you have not supplied a deployment verifier. Configure a [verification policy](/cloud/verification/reference/verification-policy) to require approved measurements. Use [image provenance](/cloud/verification/cloud-api/image-provenance) to check how each required software image was built.
 
-### Can I verify the exact model weights that produced my reply?
-
-A signed model ID and a verified inference engine image are insufficient on their own. For [weights loaded separately](/cloud/verification/cloud-api/model-attestations), you need a cryptographic hash of the weights and evidence linking that hash to the running service. Compare the hash with the version you trust. If that evidence is missing, treat the weights as unverified.
-
 ## Integration and troubleshooting
 
 ### Can I verify replies through my own proxy?
