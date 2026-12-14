@@ -362,6 +362,63 @@ curl -X DELETE https://cloud-platform.near.ai/v1/organizations/$ORG_ID/reporting
 
 The `token` value is shown only in the create response. See the [Usage Reporting API](/cloud/guides/usage-reporting) for how reporting tokens are used.
 
+## Staking farms
+
+Staking farm calls use a **user access token**. Reading organization state requires organization membership; binding and syncing require an organization owner or admin.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/staking/farm/config` | Read the farm configuration and reward-to-credit conversion. |
+| GET | `/v1/organizations/{org_id}/staking/farm?include_binding_state=true` | Read the bound wallet, credit state and binding capabilities. |
+| POST | `/v1/organizations/{org_id}/staking/farm/bind` | Prepare and confirm a wallet binding. |
+| POST | `/v1/organizations/{org_id}/staking/farm/sync` | Refresh rewards and credits for the bound wallet; no request body. |
+
+Call these paths on `https://cloud-platform.near.ai`. The dashboard's `/api/organization/{org_id}/staking/farm` path is a dashboard proxy, not the platform API path.
+
+To bind a wallet, send `phase=prepare` with `near_account_id`. Sign the returned payload unchanged using NEP-413. Then send `phase=confirm` with the challenge id, signed message, acknowledged terms version and a UUID idempotency key. Use the returned `binding_terms_version` as `acknowledged_terms_version`. A confirmed binding is permanent and grants the wallet's user Admin membership in the organization, preserving existing owner membership.
+
+Postpay organizations cannot bind a staking wallet. If sync returns 409 with `error.type` equal to `staking_farm_not_bound`, bind a wallet and then retry. After HTTP 200, inspect `sync_status`. A value of `failed` means the refresh failed and the returned amounts can reflect an earlier sync. Use `source` for binding details. Older responses also expose source fields at the top level.
+
+Reward units are unsigned base-10 integer strings with no decimal point. Divide by 10^24 to obtain whole reward units. The conversion rate is fixed when the wallet is bound. Conversion to nano-USD discards any fractional nano-USD. Sync before reading capacity or sending staking credits when you need newly earned rewards included.
+
+## Credit transfers
+
+An organization owner can use a user access token. Automation can use an organization credential: `credits:read` for capacity and history, and `credits:transfer` for sending. Sending must also be enabled for the organization. To issue an automation credential when credential management is enabled, the owner sends a JSON request to `POST /v1/organizations/{org_id}/credentials` with their user access token, a `name`, a `permissions` array and a future `expires_at` timestamp within 366 days. Store the returned `token` when issued and send it as a bearer credential.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/organizations/{org_id}/credit/transfer/capacity` | Read balances, budgets and transfer limits. |
+| POST | `/v1/organizations/{org_id}/credit/transfer` | Send credits to another organization. |
+| GET | `/v1/organizations/{org_id}/credit/transfers` | List incoming or outgoing transfers. |
+| GET | `/v1/organizations/{org_id}/credit/transfers/{id}` | Read a transfer visible to this organization. |
+
+All amounts are integer nano-USD (10^-9 USD). Transfers name a recipient organization and one source type: `payment`, `staking_farm` or `grant`, subject to organization policy and credential constraints. Organization policy defaults to `payment` and `staking_farm` when `allowed_source_types` is null. Sending `grant` requires explicit inclusion. A null credential source list adds no restriction to the organization policy.
+
+Completed transfers are irreversible. Incoming credits settle unpaid debt first. The remainder becomes spendable on usage. Received credits cannot be transferred onward. Capacity reports posted balances at the time of the call.
+
+Amounts and budgets use signed 64-bit integers. An uncapped remaining budget is 9,223,372,036,854,775,807 minus the amount already spent. Use a lossless JSON parser for integers in JavaScript. Converting to `BigInt` after ordinary JSON number parsing can preserve an already rounded value.
+
+Choose exactly one transfer mode:
+
+- **Fixed amount:** supply a positive `amount` and an `Idempotency-Key` header of up to 100 characters. Retry with the same key and identical terms. Reusing a key with changed terms returns 409.
+- **Cumulative payout:** supply a nonnegative `recipient_cumulative` and a `payout_program`, omit `amount`, and omit the idempotency header. Only the difference from the amount already paid to that recipient under the program is sent. A target already met is a no-op.
+
+A new transfer returns 201; an idempotent replay or cumulative no-op returns 200. Transfer responses have different completed and no-op shapes. Both parties can see the source credit type, payout program, cumulative amount, memo and metadata. Incoming history omits the sender's snapshot, staking evidence and idempotency key.
+
+History defaults to 50 records, with `limit` clamped to 1–100. Filter `direction` by `incoming` or `outgoing`, or omit it for both. For the next page, send both `before_time` and `before_id` from `next_cursor`. Every non-empty page has a cursor, including the last page containing results. Stop when the response contains an empty list. The `idempotency_key` query matches outgoing transfers only.
+
+For transfer refusals, read `error.type` and the HTTP status.
+
+| Status | Error type | What to do |
+| --- | --- | --- |
+| 403 | `credential_refused`, `sender_not_enabled` | Check the credential, its permissions and the sending policy. An invalid organization credential returns 403. A missing bearer token returns 401. |
+| 409 | `idempotency_conflict` | Retry the original transfer with its original terms. |
+| 409 | `insufficient_posted_capacity`, `sender_not_reconciled`, `capacity_overflow` | Check posted capacity and sender status before another attempt. |
+| 409 | `organization_transfer_limit_exceeded`, `credential_transfer_limit_exceeded` | Check the applicable limits and recipient or source restrictions. |
+| 429 | `transfer_rate_limited` | Back off and retry with the original terms. |
+
+Request-level rate limits, service unavailability and timeouts can return a top-level `code` at 429, 503 or 504. Parameter and body parsing errors can return plain text. Check the response content type before decoding it.
+
 ## Next steps
 
 - The [Cloud Platform API reference](/api-reference/cloud-platform/introduction) lists every request and response field.
