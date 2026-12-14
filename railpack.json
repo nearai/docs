@@ -1,11 +1,12 @@
 {
-  "packages": { "node": "24" },
+  "packages": {
+    "node": "24"
+  },
   "steps": {
     "build": {
       "commands": [
         "...",
-        "npm install --prefix . --no-save --no-package-lock --ignore-scripts mint@4.2.1200",
-        "node -e \"const docs = require('./docs.json'); docs.seo.metatags.robots = 'noindex, nofollow'; require('node:fs').writeFileSync('docs.json', JSON.stringify(docs))\""
+        "npm install --prefix . --no-save --no-package-lock --ignore-scripts mint@4.2.1200"
       ]
     }
   }
