@@ -1,0 +1,13 @@
+{
+  "packages": {
+    "node": "24"
+  },
+  "steps": {
+    "build": {
+      "commands": [
+        "...",
+        "npm install --prefix . --no-save --no-package-lock --ignore-scripts mint@4.2.1200"
+      ]
+    }
+  }
+}
