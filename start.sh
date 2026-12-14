@@ -12,4 +12,5 @@ require('node:fs').writeFileSync('docs.json', JSON.stringify(docs));
 JS
 fi
 
-exec ./node_modules/.bin/mint dev --host --no-open --telemetry=false --port "${PORT:-3000}"
+export MINTLIFY_TELEMETRY_DISABLED=1
+exec ./node_modules/.bin/mint dev --host --no-open --port "${PORT:-3000}"
