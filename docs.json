@@ -83,8 +83,8 @@
                   },
                   "cloud/verification/verify-with-sdk",
                   "cloud/verification/verification-center",
-                  "cloud/verification/faq",
                   "cloud/verification/reference/verification-policy",
+                  "cloud/verification/faq",
                   {
                     "group": "Protocol reference",
                     "pages": [
