@@ -10,4 +10,4 @@ npm-debug.log*
 # Static preview
 /node_modules/
 /.preview-*/
-/preview-dist/
+/dist/

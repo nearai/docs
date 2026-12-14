@@ -67,8 +67,8 @@ try {
     stdio: 'inherit',
   })
 
-  rmSync('preview-dist', { recursive: true, force: true })
-  renameSync(join(root, 'dist'), 'preview-dist')
+  rmSync('dist', { recursive: true, force: true })
+  renameSync(join(root, 'dist'), 'dist')
 } finally {
   rmSync(root, { recursive: true, force: true })
 }

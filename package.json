@@ -1,5 +1,5 @@
 {
-  "name": "docs-preview",
+  "name": "nearai-docs",
   "private": true,
   "scripts": {
     "build": "node scripts/build-preview.mjs"
