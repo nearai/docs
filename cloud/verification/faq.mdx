@@ -63,9 +63,11 @@ A signed model ID and a verified inference engine image are insufficient on thei
 
 ### Can I verify replies through my own proxy?
 
-Yes. Forward the model, attestation, inference, and signature requests. Preserve the exact request and response bodies, model routing and encryption headers, and identifiers. Parsing and rewriting JSON can change the signed bytes even when the text looks identical.
+Yes. Use TLS passthrough if your client must verify the [Gateway's TLS identity](/cloud/verification/cloud-api/tls) directly.
 
-If the proxy terminates TLS, your client sees the proxy's certificate. The proxy must perform any required [Gateway TLS binding](/cloud/verification/cloud-api/tls) on its own connection to the Gateway.
+If a trusted proxy terminates TLS, the default Node client sees the proxy's certificate and rejects the connection. Use the [JavaScript proxy configuration](/cloud/inference-sdk/javascript#runtime-behavior) and have the proxy verify the Gateway's TLS identity.
+
+Forward model, attestation, inference, and signature requests. Preserve the exact request and response bodies, routing and encryption headers, and identifiers.
 
 ### When can I verify a streamed reply?
 
