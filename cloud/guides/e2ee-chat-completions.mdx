@@ -55,7 +55,7 @@ NEAR AI Cloud supports two authenticated E2EE protocol versions for both Ed25519
 - **Version 4 (`X-Encryption-Version: 4`, default in SDK `0.4.0+`)**: Wraps the entire request JSON body in a single Padme-padded `encrypted_request` envelope, rejects unknown outer fields, enforces `+/- 300 s` timestamp freshness and replay deduplication, derives a per-execution symmetric response key from the request ECDH shared secret and a fresh 16-byte `response_salt`, encrypts whole JSON responses into `encrypted_response` and whole SSE chunks into `encrypted_event`, and authenticates terminal SSE state with `encrypted_end` or `encrypted_abort` before `data: [DONE]`.
 - **Version 3 (`X-Encryption-Version: 3`, legacy opt-in)**: Encrypts individual request and response fields: request fields use per-field AAD bound to the reply public key, while responses are encrypted to the reply public key with empty AAD. Legacy v3 remains supported for v3-only endpoints and pre-`0.4.0` SDK releases.
 
-Both versions share the same cryptographic suites:
+Both versions support the following classical suites. The unreleased [post-quantum profiles](#post-quantum-profiles) use v4 only.
 
 | Signing algorithm | Suite ID | Canonical reply public key used in AAD | Key exchange and AEAD |
 | --- | --- | --- | --- |
@@ -248,6 +248,54 @@ Manual receipt lookups must pass `signing_algo=ed25519` for Ed25519 keys;
 omitting it selects ECDSA.
 
 To implement the protocol directly, see the [ephemeral model key wire contract](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#ephemeral-model-key-mode).
+
+### Post-quantum profiles
+
+<Note>
+  These profiles are **unreleased**. Enabling E2EE or selecting ephemeral
+  keys alone keeps the classical signing algorithm. The JavaScript walkthrough
+  below uses classical keys.
+</Note>
+
+For a compatible model, select one profile for the entire request. Both use
+X-Wing (X25519 and ML-KEM-768) to encrypt the request with HPKE. The model
+signs the receipt once with the selected ML-DSA key.
+
+| `signing_algo` | Encryption public key | Signing public key | Signature |
+| --- | --- | --- | --- |
+| `ml-dsa-65` | 1,216 bytes | 1,952 bytes | 3,309 bytes |
+| `ml-dsa-87` | 1,216 bytes | 2,592 bytes | 4,627 bytes |
+
+Sizes refer to decoded bytes. Neither profile is the default.
+
+1. **Verify the model before sending input.** Request ephemeral attestation
+   for the exact model with a fresh 32-byte nonce and your chosen
+   `signing_algo`. Verify the quote and workload policy. Check that its
+   64-byte `report_data` matches the SHA-512 commitment to the profile,
+   `encryption_public_key`, `signing_public_key`, model, optional TLS
+   binding and your nonce. Keep the original signing key for verification.
+2. **Encrypt the request.** Use the verified X-Wing public key. Keep
+   `X-Encryption-Version` at `4`, set `X-Key-Mode` to `ephemeral` and
+   set `X-Signing-Algo` to the same profile. For these profiles,
+   `X-Model-Pub-Key` carries a routing identifier derived from both keys
+   and the model. Omit `X-Client-Pub-Key`. If the endpoint rejects the
+   profile, stop without switching algorithms.
+3. **Verify the completed response.** For streaming, require the authenticated
+   end frame and the final stream marker. Fetch the receipt with the same
+   `signing_algo`. Check the request ID, endpoint, model, streaming mode,
+   key binding and SHA-512 digests of the exact encrypted request and response
+   bytes. Verify the signed text with the original ML-DSA public key.
+   A missing or invalid receipt leaves the result unverified.
+
+The Gateway path currently covers Chat Completions, including streaming.
+The low-level Rust API supports request encryption, response decryption and
+receipt verification. JavaScript, Python and Go provide key-binding checks
+only. Those checks require independently authenticated quote data.
+
+The model still processes plaintext. A later compromise of a live model
+key can expose traffic recorded during that process's lifetime. These
+profiles do not provide session-level forward secrecy or upgrade the
+hardware attestation chain, TLS certificate signatures or API-key authentication.
 
 ## Step-by-Step Guide
 
