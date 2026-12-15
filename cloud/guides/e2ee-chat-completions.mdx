@@ -300,8 +300,14 @@ requests also support text completions, including streaming.
 
 Supply a quote verifier that authenticates the evidence, checks the workload
 against your policy and returns the authenticated report data. Decoding the
-quote alone is insufficient. When binding TLS, supply the expected fingerprint
-from the verified connection.
+quote alone is insufficient.
+
+For a direct request with TLS binding, supply the expected SHA-256 digest
+of the verified peer's public key (SPKI). The helper requests
+`include_tls_fingerprint=true` and checks the quote against that digest.
+This check requires a separately verified connection. The Gateway rejects
+TLS fingerprint requests for ephemeral model keys. Omit the fingerprint
+when using these profiles through the Gateway.
 
 Reuse the same client (or the same JavaScript options object) to cache the
 last attestation for up to 60 minutes by default. The SDK checks your policy
