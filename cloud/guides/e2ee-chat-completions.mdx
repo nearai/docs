@@ -301,11 +301,16 @@ requests also support text completions, including streaming.
 Supply a quote verifier that authenticates the evidence, checks the workload
 against your policy and returns the authenticated report data. Decoding the
 quote alone is insufficient. When binding TLS, supply the expected fingerprint
-from the verified connection. The request helpers fetch fresh attestation for
-each call and check both keys before sending encrypted input.
+from the verified connection.
 
-The helpers return a list containing one JSON result or the ordered events. They buffer
-events until receipt verification succeeds. For incremental processing, the
+Reuse the same client (or the same JavaScript options object) to cache the
+last attestation for up to 60 minutes by default. The SDK checks your policy
+and both keys on every request. Set the cache lifetime to zero to fetch new
+evidence on every call. A stale-key rejection clears the cached evidence.
+Only a new call from the application retries the request.
+
+The helpers return a list containing one JSON result or the ordered events.
+They buffer events until receipt verification succeeds. For incremental processing, the
 low-level Rust API exposes events before receipt verification. Treat those
 events as provisional until the stream and receipt checks finish.
 
