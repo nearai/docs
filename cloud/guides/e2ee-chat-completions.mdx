@@ -309,6 +309,10 @@ This check requires a separately verified connection. The Gateway rejects
 TLS fingerprint requests for ephemeral model keys. Omit the fingerprint
 when using these profiles through the Gateway.
 
+A combined report also carries a separate Gateway key for the selected ML-DSA
+algorithm. The encrypted request still uses the model receipt. For independent
+Gateway verification, see [post-quantum Gateway receipts](/cloud/verification/cloud-api/response-signatures#post-quantum-gateway-receipts).
+
 Reuse the same client (or the same JavaScript options object) to cache the
 last attestation for up to 60 minutes by default. The SDK checks your policy
 and both keys on every request. Set the cache lifetime to zero to fetch new
