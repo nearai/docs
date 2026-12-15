@@ -287,10 +287,27 @@ Sizes refer to decoded bytes. Neither profile is the default.
    bytes. Verify the signed text with the original ML-DSA public key.
    A missing or invalid receipt leaves the result unverified.
 
-The Gateway path currently covers Chat Completions, including streaming.
-The low-level Rust API supports request encryption, response decryption and
-receipt verification. JavaScript, Python and Go provide key-binding checks
-only. Those checks require independently authenticated quote data.
+The Gateway supports Chat Completions (JSON and streaming), embeddings,
+reranking, scoring and image generation with compatible models. Direct
+requests also support text completions, including streaming.
+
+| SDK | Receipt-verified request |
+| --- | --- |
+| JavaScript (browser and Node.js) | `pqRequest` |
+| Python | `pq_request` |
+| Go | `PQClient.Request` |
+| Rust | `pq_v4::Client::request` |
+
+Supply a quote verifier that authenticates the evidence, checks the workload
+against your policy and returns the authenticated report data. Decoding the
+quote alone is insufficient. When binding TLS, supply the expected fingerprint
+from the verified connection. The request helpers fetch fresh attestation for
+each call and check both keys before sending encrypted input.
+
+The helpers return a list containing one JSON result or the ordered events. They buffer
+events until receipt verification succeeds. For incremental processing, the
+low-level Rust API exposes events before receipt verification. Treat those
+events as provisional until the stream and receipt checks finish.
 
 The model still processes plaintext. A later compromise of a live model
 key can expose traffic recorded during that process's lifetime. These
