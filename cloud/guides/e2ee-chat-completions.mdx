@@ -258,7 +258,9 @@ To implement the protocol directly, see the [ephemeral model key wire contract](
 </Note>
 
 For a compatible model, select one profile for the entire request. Both use
-X-Wing (X25519 and ML-KEM-768) to encrypt the request with HPKE. The model
+X-Wing (X25519 and ML-KEM-768) with HPKE Base, HKDF-SHA256 and AES-256-GCM.
+The KEM identifier is `0x647a` from [draft-ietf-hpke-pq-03](https://www.ietf.org/archive/id/draft-ietf-hpke-pq-03.html).
+The model
 signs the receipt once with the selected ML-DSA key.
 
 | `signing_algo` | Encryption public key | Signing public key | Signature |
@@ -282,7 +284,8 @@ Sizes refer to decoded bytes. Neither profile is the default.
    profile, stop without switching algorithms.
 3. **Verify the completed response.** For streaming, require the authenticated
    end frame and the final stream marker. Fetch the receipt with the same
-   `signing_algo`. Check the request ID, endpoint, model, streaming mode,
+   `signing_algo`. The first nonblank response ID identifies the receipt.
+   Check the signed 16-byte request nonce, endpoint, model, streaming mode,
    key binding and SHA-512 digests of the exact encrypted request and response
    bytes. Verify the signed text with the original ML-DSA public key.
    A missing or invalid receipt leaves the result unverified.
@@ -291,38 +294,74 @@ The Gateway supports Chat Completions (JSON and streaming), embeddings,
 reranking, scoring and image generation with compatible models. Direct
 requests also support text completions, including streaming.
 
-| SDK | Receipt-verified request |
-| --- | --- |
-| JavaScript (browser and Node.js) | `pqRequest` |
-| Python | `pq_request` |
-| Go | `PQClient.Request` |
-| Rust | `pq_v4::Client::request` |
+Use an `InferenceClient` and pass the algorithm on each request. Install the
+`pq` extra for Python. These examples assume `client` is configured and
+`payload` contains the exact model name and the endpoint's input fields.
 
-Supply a quote verifier that authenticates the evidence, checks the workload
-against your policy and returns the authenticated report data. Decoding the
-quote alone is insufficient.
+<CodeGroup>
+```typescript JavaScript
+const results = await client.pqRequest("/v1/chat/completions", payload, {
+  algorithm: "ml-dsa-65",
+  onEvent: (event) => showPreview(event),
+});
+```
 
-For a direct request with TLS binding, supply the expected SHA-256 digest
-of the verified peer's public key (SPKI). The helper requests
-`include_tls_fingerprint=true` and checks the quote against that digest.
-This check requires a separately verified connection. The Gateway rejects
-TLS fingerprint requests for ephemeral model keys. Omit the fingerprint
-when using these profiles through the Gateway.
+```python Python
+results = await client.pq_request(
+    "/v1/chat/completions", payload, algorithm="ml-dsa-87", on_event=show_preview
+)
+```
 
-A combined report also carries a separate Gateway key for the selected ML-DSA
-algorithm. The encrypted request still uses the model receipt. For independent
-Gateway verification, see [post-quantum Gateway receipts](/cloud/verification/cloud-api/response-signatures#post-quantum-gateway-receipts).
+```go Go
+results, err := client.PQRequest(ctx, "/v1/chat/completions", payload, "ml-dsa-65",
+    func(event json.RawMessage) error { return showPreview(event) })
+if err != nil {
+    return err
+}
+```
 
-Reuse the same client (or the same JavaScript options object) to cache the
-last attestation for up to 60 minutes by default. The SDK checks your policy
-and both keys on every request. Set the cache lifetime to zero to fetch new
-evidence on every call. A stale-key rejection clears the cached evidence.
-Only a new call from the application retries the request.
+```rust Rust
+use nearai_inference_sdk::pq_v4::Profile;
 
-The helpers return a list containing one JSON result or the ordered events.
-They buffer events until receipt verification succeeds. For incremental processing, the
-low-level Rust API exposes events before receipt verification. Treat those
-events as provisional until the stream and receipt checks finish.
+let results = client
+    .pq_request("/v1/chat/completions", &payload, Profile::MlDsa87, show_preview)
+    .await?;
+```
+</CodeGroup>
+
+The built-in verifier checks the TDX quote, TCB status, debug flag, runtime
+measurements and app composition. It applies your configured deployment and
+GPU evidence policy. Supply an independent workload policy to restrict which
+deployments you trust. A verifier override takes responsibility for these checks.
+
+**Streaming and receipts.** Set `stream` to `true` to receive each authenticated
+event as it arrives. Treat previews as provisional. The call succeeds only
+after the end frame, stream marker and receipt verify. A JSON request returns
+a single result in the list. An authenticated abort ends the stream with an error.
+
+The SDK retries transient receipt lookups up to twice. It never repeats the
+inference POST. If the receipt remains unavailable, the error contains the
+completed output and a verification record. Keep the record private and intact.
+Use the saved ID and algorithm to fetch the receipt again and verify it against
+the record. Without a lookup ID, the output remains unverified. A signature
+mismatch is a verification failure.
+
+**Attestation caching.** Reuse the client to cache verified model keys for up
+to 60 minutes by default. Set the attestation cache lifetime to zero to disable
+reuse. HTTP 409 with `stale_model_key` clears the affected entry. Only a new
+call from the application sends another request.
+
+**TLS binding.** Omit the model TLS fingerprint when routing through the
+Gateway. For a direct request with TLS binding, use a transport pinned to the
+expected SHA-256 digest of the peer's public key (SPKI) and request
+`include_tls_fingerprint=true`. Browsers cannot check the live peer SPKI.
+The Node client supports explicit pinning. In Python, use
+`create_pinned_tls_client` with the same digest for the low-level helper.
+These PQ requests do not support OHTTP.
+
+A combined report can contain a separate Gateway key. Encrypted inference
+still uses the model receipt. See [Gateway receipts](/cloud/verification/cloud-api/response-signatures#post-quantum-gateway-receipts)
+for plaintext requests.
 
 The model still processes plaintext. A later compromise of a live model
 key can expose traffic recorded during that process's lifetime. These

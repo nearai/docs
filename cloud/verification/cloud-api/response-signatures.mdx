@@ -42,16 +42,23 @@ Use the same explicit `signing_algo` for the attestation request and the signatu
 This feature is unreleased. Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use this flow when your policy accepts the Gateway as the signer. For encrypted inference, follow the [model receipt flow](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
 
 1. Call `GET /v1/attestation/report` with the selected `signing_algo` and a fresh `nonce` of 32 random bytes in lowercase hex. Omit `model` for a Gateway-only quote. For TLS binding, set `include_tls_fingerprint=true` and obtain the peer’s SHA-256 SPKI digest from the verified connection.
-2. Authenticate the quote and check the workload against your policy. Pass the **authenticated report data** from your verifier, the original nonce, optional peer digest and `gateway_attestation` to the SDK binding helper. Retain the resulting key. The JSON `report_data` field alone cannot establish trust.
-3. On plaintext Chat, set `X-Gateway-Signing-Algo` to the selected algorithm to request a single Gateway receipt. This header also selects the algorithm for Gateway receipts on Responses and Messages. Combining it with model encryption headers returns HTTP 400.
-4. After the response ends, fetch the signature by ID with the same `signing_algo`. Verify the ID and exact body bytes using the retained key. Require `signature_kind=gateway` and reject missing receipts or mismatched signers.
+2. Use the SDK's Gateway attestation verifier with the original challenge, selected algorithm, `gateway_attestation`, optional verified peer digest and your workload policy. Retain the resulting key. The JSON `report_data` field alone cannot establish trust.
+3. Set `X-Gateway-Signing-Algo` on a supported plaintext request. The Gateway signs the exact request and response bodies, including stream framing.
+4. After the response ends, fetch the signature by ID with the same `signing_algo`. Require `signature_kind=gateway` and verify the ID and body bytes with the retained key.
 
-| SDK | Verify quote binding | Verify receipt on the returned key |
+| Request | Effect of `X-Gateway-Signing-Algo` |
+| --- | --- |
+| Plaintext Chat Completions | Selects one Gateway receipt in place of the model receipt. Omit this header if you need the model as signer. |
+| Responses and Messages | Selects the Gateway receipt algorithm. |
+| Plaintext text completions | Supported only where Gateway signing is available for the model. |
+| Encrypted requests, embeddings, scoring, reranking and image generation | Rejected with HTTP 400. Omit this header. |
+
+| SDK | Verify Gateway attestation | Verify receipt on the returned key |
 | --- | --- | --- |
-| JavaScript (browser and Node.js) | `verifyPQGatewayBinding` | `verifyReceipt` |
-| Python | `verify_pq_gateway_binding` | `verify_receipt` |
-| Rust | `Profile::verify_gateway_binding` | `verify_receipt` |
-| Go | `VerifyPQGatewayBinding` | `VerifyReceipt` |
+| JavaScript (browser and Node.js) | `verifyPQGatewayAttestation` | `verifyReceipt` |
+| Python | `verify_pq_gateway_attestation` | `verify_receipt` |
+| Rust | `Profile::verify_gateway_attestation` | `verify_receipt` |
+| Go | `VerifyPQGatewayAttestation` | `VerifyReceipt` |
 
 The Gateway returns the ML-DSA verification key as hex in `signing_public_key`. Its `signing_address` is the lowercase hex SHA-512 digest of the raw key. The quote binds the full public key. The TLS part is one zero byte when omitted, or one byte of value 1 followed by the raw 32-byte peer digest.
 
