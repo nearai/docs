@@ -3,7 +3,7 @@ title: "Hermes"
 description: "Point Hermes at NEAR AI Cloud and verify the hosted model with the NEAR AI Inference SDK."
 ---
 
-Hermes can call an OpenAI-compatible gateway. NEAR AI Cloud's gateway is `https://cloud-api.near.ai/v1`. On 2026-12-07, the NEAR AI Inference SDK verified three hosted models without an API key. `openai/gpt-5` returned no NEAR model attestation.
+Hermes can call an OpenAI-compatible gateway. NEAR AI Cloud's gateway is `https://cloud-api.near.ai/v1`. On 2026-12-16, the NEAR AI Inference SDK verified three hosted models without an API key. `openai/gpt-5.1`, listed by `GET /v1/models` that day, passed the Gateway check and returned no NEAR model report.
 
 ## Overview
 
@@ -14,7 +14,7 @@ Use this guide to select a NEAR-hosted model from Hermes and to verify it with t
 | Base URL | `https://cloud-api.near.ai/v1` |
 | Model ID | A hosted id, for example `z-ai/glm-5.3-flash` |
 | API key | Required for chat. Not required to verify a publicly listed model with `InferenceClient()` |
-| Verification | [NEAR AI Inference SDK](/cloud/inference-sdk). Python `nearai-inference-sdk` 0.4.0 was used on 2026-12-07 |
+| Verification | [NEAR AI Inference SDK](/cloud/inference-sdk). Python `nearai-inference-sdk` 0.4.0 was used on 2026-12-16 |
 
 ## Prerequisites
 
@@ -34,7 +34,7 @@ On 2026-11-21 at 15:52 JST, Hermes 0.23.2 logged `base_url=https://cloud-api.nea
 
 ## Model ID
 
-These three ids passed SDK verification on 2026-12-07:
+These three ids passed SDK verification on 2026-12-16:
 
 ```text
 Qwen/Qwen3.8-27B
@@ -42,13 +42,15 @@ deepseek-ai/DeepSeek-V4.1-Flash-1017
 z-ai/glm-5.3-flash
 ```
 
-`openai/gpt-5` is an external model. On 2026-12-07 `verify("openai/gpt-5")` returned no NEAR model attestation. Treat that model as not attestable.
+`openai/gpt-5.1` was in [`GET /v1/models`](https://cloud-api.near.ai/v1/models) on 2026-12-16. `verify("openai/gpt-5.1")` returned Gateway `UpToDate` and an empty `models` list. An empty list means the Gateway check passed and no NEAR model report was returned. Treat that model as not attestable.
+
+`openai/gpt-5` was not in that list. `verify("openai/gpt-5")` did not return a result. It raised `ApiError: [api.http_status] Cloud API resource returned HTTP 404`.
 
 Copy the id exactly. A slash is part of the id. Hermes 0.23.2 accepted `z-ai/glm-5.3-flash` through `-m` on the run in Configure.
 
 ## Configure
 
-On 2026-11-21 at 15:52 JST, Hermes 0.23.2 completed one chat with the config below. That run did not use a NEAR plugin. `key_env` is the environment variable name. The config file stored `NEARAI_API_KEY`, not the key.
+On 2026-11-21 at 15:52 JST, Hermes 0.23.2 completed one chat with the config below. That run did not use a NEAR plugin. Merge the following settings into `~/.hermes/config.yaml` (the default Hermes home). In the shell where you run Hermes, set `NEARAI_API_KEY` to your key. `key_env` only names that variable. The config file stores the name, not the key.
 
 ```yaml
 model:
@@ -103,9 +105,11 @@ async def main():
 asyncio.run(main())
 ```
 
-On 2026-12-07 at 12:31 UTC this printed `Gateway UpToDate` for each id and one `model UpToDate` line per report: 2 for `z-ai/glm-5.3-flash`, 1 for `Qwen/Qwen3.8-27B`, and 3 for `deepseek-ai/DeepSeek-V4.1-Flash-1017`. The reports for each model shared one signing address. The process exited 0.
+On 2026-12-16 at 08:28 UTC this printed `Gateway UpToDate` for each id and one `model UpToDate` line per report: 2 for `z-ai/glm-5.3-flash`, 2 for `Qwen/Qwen3.8-27B`, and 3 for `deepseek-ai/DeepSeek-V4.1-Flash-1017`. The reports for each model shared one signing address. The process exited 0.
 
-`verify("openai/gpt-5")` verified the Gateway and returned an empty `models` list. The `if not result.models` check stops on that model.
+`verify("openai/gpt-5.1")` returned Gateway `UpToDate` and an empty `models` list (`len(result.models)` was 0). An empty list means the Gateway check passed and no NEAR model report was returned. It is not a Gateway failure. The `if not result.models` check in the example raises on that model.
+
+`verify("openai/gpt-5")` raised `ApiError: [api.http_status] Cloud API resource returned HTTP 404` before that check. That id was not in `GET /v1/models`.
 
 ## Response signatures
 
@@ -152,11 +156,12 @@ The process exited 0.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `verify()` returns an empty `models` list | The id is an external model. `openai/gpt-5` did this on 2026-12-07. | Show it as not attestable, or choose a model marked **Confidential TEE** in the [model catalog](/cloud/models). |
+| `verify()` returns an empty `models` list | The Gateway check passed and no NEAR model report was returned. `openai/gpt-5.1` did this on 2026-12-16 (Gateway `UpToDate`, `len(result.models)` 0). | Show it as not attestable, or choose a model marked **Confidential TEE** in the [model catalog](/cloud/models). |
+| `ApiError: [api.http_status] Cloud API resource returned HTTP 404` | The id is not in [`GET /v1/models`](https://cloud-api.near.ai/v1/models). `openai/gpt-5` did this on 2026-12-16. | Copy a current id from that list. |
 | `ApiError: [api.http_status] Cloud API model attestation returned HTTP 401` | An invalid API key was passed to `InferenceClient`. | Pass a valid key, or no key: `InferenceClient()` verifies publicly listed models. |
 | `ApiError: [api.transport_failed]` | The API key was an empty string, for example an unset variable read as `""`. On 2026-12-07 the SDK raised this error and returned no result. | Pass a real key or no key at all. |
 | `This example requires a model-signed response.` | `signature_kind` was `gateway`. | Choose a **Confidential TEE** model, or accept Gateway-signed replies if your application allows them. |
-| Several entries in `models` | The Gateway returned more than one report. On 2026-12-07 `z-ai/glm-5.3-flash` had 2 and DeepSeek had 3. | `verify()` checks every entry. Those entries shared one signing address per model. |
+| Several entries in `models` | The Gateway returned more than one report. On 2026-12-16 `z-ai/glm-5.3-flash` had 2, `Qwen/Qwen3.8-27B` had 2, and DeepSeek had 3. | `verify()` checks every entry. Those entries shared one signing address per model. |
 
 ## Related guides
 
@@ -166,12 +171,17 @@ The process exited 0.
 
 ## Sources Checked
 
-Sources checked on 2026-12-07:
+Sources checked on 2026-12-16, with `nearai-inference-sdk` 0.4.0 and no API key:
 
-- `nearai-inference-sdk` 0.4.0 `InferenceClient().verify()` for `z-ai/glm-5.3-flash`, `Qwen/Qwen3.8-27B`, `deepseek-ai/DeepSeek-V4.1-Flash-1017`, and `openai/gpt-5`, without an API key
+- [`GET /v1/models`](https://cloud-api.near.ai/v1/models) returned 62 models. `openai/gpt-5` was absent. `openai/gpt-5.1`, `z-ai/glm-5.3-flash`, `Qwen/Qwen3.8-27B`, and `deepseek-ai/DeepSeek-V4.1-Flash-1017` were present.
+- `InferenceClient().verify()` for `z-ai/glm-5.3-flash` (2 model reports), `Qwen/Qwen3.8-27B` (2), and `deepseek-ai/DeepSeek-V4.1-Flash-1017` (3), each with Gateway `UpToDate`, and for `openai/gpt-5.1` (Gateway `UpToDate`, empty `models`)
+- `InferenceClient().verify("openai/gpt-5")` raised `ApiError: [api.http_status] Cloud API resource returned HTTP 404`
+
+Sources checked on 2026-12-07, and not repeated on 2026-12-16:
+
 - `InferenceClient` with an invalid key (HTTP 401) and with an empty-string key (`api.transport_failed`)
 - [Verify with the SDK](/cloud/verification/verify-with-sdk) and the [Python SDK](/cloud/inference-sdk/python)
 
-Sources checked on 2026-11-21:
+Sources checked on 2026-11-21, and not repeated on 2026-12-16 (the chat needs an API key):
 
 - Hermes 0.23.2 chat at 15:52 JST with `provider: custom:nearai`, `api: https://cloud-api.near.ai/v1`, and `-m z-ai/glm-5.3-flash` (printed `near-ai-ok`, exit 0, log `API call #1: model=z-ai/glm-5.3-flash provider=custom in=10856 out=6`)
