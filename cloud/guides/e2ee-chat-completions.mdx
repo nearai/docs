@@ -283,9 +283,11 @@ Sizes refer to decoded bytes. Neither profile is the default.
    and the model. Omit `X-Client-Pub-Key`. If the endpoint rejects the
    profile, stop without switching algorithms.
 3. **Verify the completed response.** For streaming, require the authenticated
-   end frame and the final stream marker. Fetch the receipt with the same
-   `signing_algo`. The first nonblank response ID identifies the receipt.
-   Check the signed 16-byte request nonce, endpoint, model, streaming mode,
+   end frame and the final stream marker. Use the first nonblank `id` in the
+   decrypted response for `GET /v1/signature/{id}` with the same `signing_algo`.
+   Compare the signed request ID with the lowercase hex encoding of the
+   16-byte request nonce from the v4 frame. The 32-byte challenge from step 1
+   is used only for attestation. Check the endpoint, model, streaming mode,
    key binding and SHA-512 digests of the exact encrypted request and response
    bytes. Verify the signed text with the original ML-DSA public key.
    A missing or invalid receipt leaves the result unverified.
