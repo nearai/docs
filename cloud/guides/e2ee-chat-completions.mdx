@@ -184,8 +184,11 @@ X25519 request key. An ECDSA signer uses its attested secp256k1 key for request
 decryption. The selected signer signs the receipt, and each execution derives
 a separate symmetric key to encrypt its reply.
 
-These ephemeral-key options are **unreleased**; the `0.4.0+` requirement above
-only covers E2EE v4 and does not imply support for these options.
+Use Inference SDK `0.5.0` or later (Go module `v0.5.0` or later) for ephemeral
+model keys. This option applies to Chat Completions through the Gateway on
+compatible NEAR models. Enabling E2EE v4 alone keeps the default key mode.
+To combine ephemeral model keys with [OHTTP](/cloud/inference-sdk#ohttp),
+choose Ed25519. OHTTP authenticates the Gateway separately from the model.
 
 Enable E2EE v4 and the ephemeral mode together. Choose the signing algorithm
 offered by the model. Ed25519 is the default. To use ECDSA, set
@@ -208,15 +211,20 @@ mismatches without falling back to default-mode evidence. It pins that verified
 public key for encryption and model-signed receipt verification.
 
 Ephemeral sessions use the configured attestation TTL (one hour by default).
+The SDK checks each candidate independently and randomly selects one
+verified key for the session. A malformed response envelope or a response
+without any eligible keys stops the request before inference.
+
 A stale-key response or a 429/503 response with
-`error.code = "ephemeral_replica_unavailable"` retires the selected key. The next
-caller-initiated request chooses another untried, already-verified candidate
-without fetching fresh evidence or extending the session expiry. The SDK
-refreshes evidence only when all candidates are exhausted or the TTL expires.
-Gateway rate limits and unclassified 429/503 responses do not rotate keys.
-Inference is never automatically replayed. Failed candidate decoding or
-verification does not exclude other valid candidates. Default-mode cache and
-verification behavior is unchanged.
+`error.code = "ephemeral_replica_unavailable"` retires the selected key.
+The next attempt uses another verified key without extending the session
+expiry. The SDK refreshes evidence when it runs out of candidates or the
+session expires. Ordinary rate limits leave the selected key unchanged.
+
+Inference retries are off by default. You can opt in with `maxRetries`
+(JavaScript), `max_retries` (Python and Rust) or `MaxRetries` (Go). A retry
+can use another verified key within the same call. To retry a receipt lookup,
+keep the original completion ID and call the verification method again.
 
 When a model has separate base and long-context tiers, callers with long-context
 access receive candidates from the available long-context tier. Other callers
@@ -232,16 +240,16 @@ mode tag alone does not prove how the key is stored.
 
 If the service returns HTTP 409 with `error.code = "stale_model_key"`,
 `error.key_fingerprint` identifies the submitted public key by its SHA-256
-digest. The next caller request uses another verified candidate, or fetches
-fresh evidence if none remains. Rust's `create_chat_completion` and `create_chat_completion_stream` helpers
+digest. The SDK retires that key before the next attempt.
+Rust's `create_chat_completion` and `create_chat_completion_stream` helpers
 expose this as `api.stale_model_key`; `send` returns the raw HTTP 409 response. The primary Go
 `Chat.Completions.New` and `NewStreaming` helpers return `*openai.Error` with
 HTTP 409 and `stale_model_key`; only the deprecated Go helper maps it to
 `api.stale_model_key`.
 
-Verify the model-signed receipt after consuming the response, including the
-entire stream if applicable. The SDK verifies the receipt against the original
-attestation it cached for that request. Keep that evidence if you need to verify
+After consuming the response or the entire stream, require a `provider_tee`
+receipt. The SDK verifies it against the signer selected for that request,
+even if the session later switches keys. Keep that evidence if you need to verify
 the receipt after the serving process restarts.
 
 Manual receipt lookups must pass `signing_algo=ed25519` for Ed25519 keys;

@@ -30,9 +30,11 @@ curl --fail-with-body -G 'https://cloud-api.near.ai/v1/attestation/report' \
   -H 'x-no-aliasing: true'
 ```
 
-The response includes gateway evidence and NEAR model-report candidates in `model_attestations[]`. The field is omitted when no candidate is available. If your policy requires NEAR model evidence, reject a missing or empty `model_attestations[]`. Before sending a completion, verify every candidate and retain the verified results.
+The response includes gateway evidence and NEAR model-report candidates in `model_attestations[]`. The field is omitted when no candidate is available. If your policy requires NEAR model evidence, reject a missing or empty `model_attestations[]`. In default mode, verify every candidate and retain the verified results.
 
-For Chat Completions, the SDK selects a verified model public key and sends it in `X-Model-Pub-Key`. Keep the signing identity from that report with the request. A later `provider_tee` receipt must match that identity.
+For [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), add `key_mode=ephemeral` to the model evidence request and keep `include_tls_fingerprint=false`. Require `key_mode` to be `ephemeral` and `model_name` to match the requested canonical model ID. Verify each candidate independently using the [ephemeral report binding](/cloud/verification/reference/quote-nonce-signer#ephemeral-model-reports). Discard invalid candidates and stop if no verified key remains.
+
+For Chat Completions, the SDK selects a verified model public key and sends it in `X-Model-Pub-Key`. For an ephemeral key, the SDK also sends `X-Key-Mode: ephemeral` with the E2EE v4 Chat request. Keep the signing identity from that report with the request. A later `provider_tee` receipt must match that identity.
 
 `provider=near` selects the source of reports for this attestation request. The later completion follows its own provider routing.
 
