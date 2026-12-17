@@ -44,7 +44,7 @@ The SDK checks the following properties of each AMD model report.
 
 1. **Hardware and firmware.** The SDK verifies the report signature and certificate chain. It fetches the revocation list and any missing certificates from the AMD Key Distribution Service (KDS). On AMD, `UpToDate` means the reported, committed, and launch TCB levels all meet the SDK's [minimum firmware and microcode requirements](https://github.com/nearai/inference-sdk/blob/v0.5.0/rs/src/snp/report.rs).
 2. **Freshness and identity.** It checks the signed `REPORT_DATA` against the client nonce and the model signing identity for the requested key mode.
-3. **Configuration.** The hypervisor supplies `HOST_DATA` at launch. The SDK checks that the configuration matches this signed value and names a key management service (KMS) as its key provider. It compares the configured compose hash with the SHA-256 digest of the raw `app_compose` string. These checks cannot establish whether the guest applied the configuration or whether the KMS released a key.
+3. **Configuration.** The hypervisor supplies `HOST_DATA` at launch. The SDK checks that the configuration matches this signed value and names a key management service (KMS) as its key provider. It compares the configured compose hash with the SHA-256 digest of the raw `app_compose` string.
 
 The signed `MEASUREMENT` identifies the guest's launch state. By default, the SDK requires a nonzero measurement and leaves the OS image hash unset. To restrict inference to known guests, [check the launch measurement against an allowlist](/cloud/verification/reference/verification-policy#require-an-approved-snp-launch-measurement).
 
