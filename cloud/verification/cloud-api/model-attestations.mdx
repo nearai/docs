@@ -40,22 +40,36 @@ For Chat Completions, the SDK selects a verified model public key and sends it i
 
 ## NEAR model report fields
 
-The NEAR report uses these fields:
+If `dstack_attestation` is present, use the [SDK](/cloud/verification/verify-with-sdk) to verify it. Do not fall back to a separate `intel_quote` if verification fails.
 
 | Field | Purpose |
 | --- | --- |
-| `intel_quote` | Intel TDX evidence. |
-| `event_log` | Runtime measurement log. Replay it and match the result to the quote's RTMR3. |
-| `request_nonce` | Echoed request nonce. Require it to match the client nonce, then confirm the nonce binding from the verified quote. |
-| `report_data` | Not currently returned in model reports. Read report data from the verified quote. |
+| `dstack_attestation` | Hex-encoded AMD SEV-SNP or Intel TDX evidence. |
+| `intel_quote` | Standalone Intel TDX quote. |
+| `event_log` | For standalone TDX quotes, replay the log and match the result to RTMR3. |
+| `request_nonce` | Match the echoed nonce to the client nonce and verify its binding in the signed report. |
+| `report_data` | When present, compare this copy with the signed report data. |
 | `signing_address` and `signing_algo` | Model signing identity and its algorithm. |
 | `signing_public_key` | Model public key used by the E2EE flow. With `signing_algo=ed25519` it is the Ed25519 key for the default E2EE flow; with `ecdsa` it is the secp256k1 key for ECDSA E2EE. |
 | `nvidia_payload` | NVIDIA GPU evidence, when present. |
-| `info.tcb_info.app_compose` | Raw measured configuration string. Hash it and match it to the quote's MRCONFIGID. `tcb_info` can itself be JSON text. |
+| `info.tcb_info.app_compose` | Raw configuration string. Match its SHA-256 digest to the compose hash in the verified evidence. `tcb_info` can itself be JSON text. |
 
 ## Verify NEAR model reports
 
-Perform these checks on every returned candidate before sending a completion:
+### AMD SEV-SNP model reports
+
+Use [Inference SDK v0.5.0 or later](/cloud/inference-sdk#amd-sev-snp-model-verification). Version 0.5.0 accepts only SEV-SNP v5 reports for [Turin family `0x1a`, model `0x02`, stepping `0x01`](https://github.com/nearai/inference-sdk/blob/v0.5.0/rs/src/snp/report.rs#L8-L16).
+
+- The SDK verifies the signature and certificate chain using the revocation list and any missing certificates from the AMD Key Distribution Service (KDS).
+- `UpToDate` means the reported, committed, and launch TCB levels all meet the SDK's firmware and microcode minimums.
+- Signed `REPORT_DATA` binds the client nonce and model signing identity.
+- The SDK checks the configuration against the signed `HOST_DATA` supplied by the hypervisor at launch. It verifies the `app_compose` hash and requires a key management service (KMS) as the configured key provider.
+
+The SDK requires a nonzero launch measurement. To restrict inference to specific confidential VMs, [require an approved measurement](/cloud/verification/reference/verification-policy#require-an-approved-snp-launch-measurement).
+
+### Standalone Intel TDX quotes
+
+When `dstack_attestation` is absent, verify each standalone TDX quote as follows.
 
 1. Verify `intel_quote` with an Intel DCAP quote verifier and apply your TCB and advisory policy.
 2. Read report data from the verified quote. For default mode, require it to bind the client-generated nonce and `signing_address`; require `request_nonce` to match the client nonce. When `report_data` is present, require it to match the verified quote. Interpret the address using `signing_algo`.
