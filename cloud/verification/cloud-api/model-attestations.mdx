@@ -1,6 +1,6 @@
 ---
 title: "NEAR Model Attestations"
-description: "Verify the NEAR model-attestation report returned through the NEAR AI Cloud gateway."
+description: "Verify AMD SEV-SNP and Intel TDX evidence for NEAR model services."
 ---
 
 Before sending a prompt, the SDK checks the NEAR model service's hardware evidence. The evidence you need for each check depends on what you want to verify.
@@ -36,24 +36,41 @@ For Chat Completions, the SDK selects a verified model public key and sends it i
 
 `provider=near` selects the source of reports for this attestation request. The later completion follows its own provider routing.
 
+## AMD SEV-SNP model reports
+
+With [Inference SDK v0.5.0-rc.1](/cloud/inference-sdk#install), the [standard verification flow](/cloud/verification/verify-with-sdk) automatically checks AMD SEV-SNP v5 model reports. The Gateway has its own [Intel TDX attestation](/cloud/verification/cloud-api/gateway-attestation).
+
+The SDK checks the following properties of each AMD model report.
+
+1. **Hardware and firmware.** The SDK verifies the report signature and certificate chain. It fetches the revocation list and any missing certificates from the AMD Key Distribution Service (KDS). On AMD, `UpToDate` means the reported, committed, and launch firmware versions meet the SDK's [Turin baseline](https://github.com/nearai/inference-sdk/blob/v0.5.0-rc.1/rs/src/snp/report.rs).
+2. **Freshness and identity.** It checks the signed `REPORT_DATA` against the client nonce and the model signing identity for the requested key mode.
+3. **Configuration.** The SDK verifies the configuration against the signed `HOST_DATA` field. It requires a key management service (KMS) as the configured key provider and compares the compose hash with the SHA-256 digest of the raw `app_compose` string. This check cannot establish whether KMS released a key.
+
+The signed `MEASUREMENT` identifies the guest's launch state. By default, the SDK requires a nonzero measurement and leaves the OS image hash unset. To restrict inference to known guests, [check the launch measurement against an allowlist](/cloud/verification/reference/verification-policy#require-an-approved-snp-launch-measurement).
+
 ## NEAR model report fields
 
-The NEAR report uses these fields:
+When `dstack_attestation` is present, the SDK uses the evidence inside it. If verification fails, reject the candidate. Only use the separate `intel_quote` and `event_log` fields when `dstack_attestation` is absent.
 
 | Field | Purpose |
 | --- | --- |
-| `intel_quote` | Intel TDX evidence. |
-| `event_log` | Runtime measurement log. Replay it and match the result to the quote's RTMR3. |
-| `request_nonce` | Echoed request nonce. Require it to match the client nonce, then confirm the nonce binding from the verified quote. |
-| `report_data` | Not currently returned in model reports. Read report data from the verified quote. |
+| `dstack_attestation` | Hex-encoded evidence containing an AMD SEV-SNP report or an Intel TDX quote. |
+| `intel_quote` | Standalone Intel TDX quote. |
+| `event_log` | For a standalone TDX quote, replay this log and compare the result with RTMR3. |
+| `request_nonce` | Match the echoed nonce to the client nonce and check the binding in the signed hardware evidence. |
+| `report_data` | When present, compare this copy with the report data in the verified hardware evidence. |
 | `signing_address` and `signing_algo` | Model signing identity and its algorithm. |
 | `signing_public_key` | Model public key used by the E2EE flow. With `signing_algo=ed25519` it is the Ed25519 key for the default E2EE flow; with `ecdsa` it is the secp256k1 key for ECDSA E2EE. |
 | `nvidia_payload` | NVIDIA GPU evidence, when present. |
-| `info.tcb_info.app_compose` | Raw measured configuration string. Hash it and match it to the quote's MRCONFIGID. `tcb_info` can itself be JSON text. |
+| `info.tcb_info.app_compose` | Raw configuration string. Check its hash against the authenticated deployment configuration. `tcb_info` can itself be JSON text. |
 
 ## Verify NEAR model reports
 
-Perform these checks on every returned candidate before sending a completion:
+Verify every candidate before sending a completion. For `dstack_attestation`, use the SDK to select the hardware verifier and check the configuration. Apply your [verification policy](/cloud/verification/reference/verification-policy) to each verified deployment.
+
+### Standalone Intel TDX quotes
+
+The following steps apply only when the candidate provides `intel_quote` and `event_log` without `dstack_attestation`.
 
 1. Verify `intel_quote` with an Intel DCAP quote verifier and apply your TCB and advisory policy.
 2. Read report data from the verified quote. For default mode, require it to bind the client-generated nonce and `signing_address`; require `request_nonce` to match the client nonce. When `report_data` is present, require it to match the verified quote. Interpret the address using `signing_algo`.

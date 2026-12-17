@@ -13,14 +13,14 @@ Choose the evidence that records the images in your deployment:
 
 | Deployment structure | Evidence to use | JavaScript SDK helper |
 | --- | --- | --- |
-| Images are declared in the measured configuration | The raw `appCompose` authenticated by quote verification | `verifyDeploymentImageProvenance` |
+| Images are declared in the measured configuration | The raw `appCompose` authenticated by hardware verification | `verifyDeploymentImageProvenance` |
 | A launcher uses Compose Manager to deploy model services later | Authenticated Compose Manager actions and the referenced deployment file | `verifyComposeManagerDeploymentImageProvenance` |
 
 Configure separate image policies for the Gateway and each supported model deployment your application requires.
 
 ## Use the SDK
 
-Register the helper in a deployment callback so that the SDK verifies the quote and configuration binding first:
+Register the helper in a deployment callback so that the SDK verifies the hardware evidence and configuration binding first:
 
 - For Gateway images, use `gatewayVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
 - For model images managed by Compose Manager, use `modelVerification.verifiers.deployment` with `verifyComposeManagerDeploymentImageProvenance`. This requires authenticated Compose Manager evidence in every model report being checked.
@@ -33,10 +33,8 @@ For example, a policy for `nearaidev/vllm-proxy-rs` covers the inference proxy i
 
 ## Images in the measured configuration
 
-For a manual implementation:
-
-1. Verify the relevant Intel TDX quote. For `model_attestations[]`, verify each candidate separately before using its deployment evidence.
-2. Read the raw `info.tcb_info.app_compose` string from the report being checked. Hash it without parsing or reserializing it and match the configuration measurement in the verified quote.
+1. Verify the [Gateway attestation](/cloud/verification/cloud-api/gateway-attestation) or each [model report](/cloud/verification/cloud-api/model-attestations) separately.
+2. Use the authenticated `appCompose` string from the verified deployment. For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), the SDK checks the configuration through `HOST_DATA`. For standalone Intel TDX quotes, [match the raw configuration to MRCONFIGID](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement).
 3. Extract the immutable image digests (`@sha256:…`) required by your policy from that matched configuration.
 4. Cryptographically verify provenance for each required digest. Require the statement's subject to equal that digest exactly.
 5. Check the repository, build identity, workflow, ref, and source revision against your policy.

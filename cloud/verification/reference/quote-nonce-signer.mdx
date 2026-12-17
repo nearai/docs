@@ -3,7 +3,7 @@ title: "Quote, Nonce, and Signer Bindings"
 description: "Shared rules for reading verified quotes, checking freshness, and matching signing identities."
 ---
 
-Every NEAR verification flow starts with a client-generated nonce and a verified quote. HTTP fields are inputs to compare with the quote. They are not a replacement for quote verification.
+Use this guide for Intel TDX quotes. For model reports with `dstack_attestation`, use the [SDK to verify AMD SEV-SNP or Intel TDX evidence](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports). The MRCONFIGID and RTMR3 checks below apply only to TDX.
 
 ## Use a client-generated nonce
 
@@ -20,7 +20,7 @@ Send this value with the attestation request. Reject a report unless the verifie
 | Request path | Quote location |
 | --- | --- |
 | NEAR AI Cloud gateway | `gateway_attestation.intel_quote` |
-| NEAR AI Cloud gateway model evidence (`provider=near`) | Each candidate report in `model_attestations[]` |
+| NEAR AI Cloud gateway model evidence (`provider=near`) | `intel_quote` in each standalone TDX candidate in `model_attestations[]` |
 
 ## Verify the signer binding
 
@@ -112,7 +112,7 @@ NRAS returns a JSON array whose first entry is `["JWT", "<token>"]`. The SDK ver
 
 ## Check a report in code
 
-These helpers run the quote, debug-mode, nonce, signer, configuration, and RTMR3 checks described above on one NEAR report. They read report data and measurements from the verified quote. Run them on `gateway_attestation` or on every `model_attestations[]` candidate. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
+These helpers run the quote, debug-mode, nonce, signer, configuration, and RTMR3 checks described above on one NEAR report. They read report data and measurements from the verified quote. Use them on `gateway_attestation` or standalone TDX candidates. The examples assume all model candidates use standalone TDX quotes. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
 
 <Tabs>
 <Tab title="Python">
