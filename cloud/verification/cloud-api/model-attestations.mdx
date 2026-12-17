@@ -38,11 +38,11 @@ For Chat Completions, the SDK selects a verified model public key and sends it i
 
 ## AMD SEV-SNP model reports
 
-With [Inference SDK v0.5.0-rc.1](/cloud/inference-sdk#install), the [standard verification flow](/cloud/verification/verify-with-sdk) automatically checks AMD SEV-SNP v5 model reports. The Gateway has its own [Intel TDX attestation](/cloud/verification/cloud-api/gateway-attestation).
+AMD verification requires [Inference SDK v0.5.0 or later](/cloud/inference-sdk#install). The [standard verification flow](/cloud/verification/verify-with-sdk) automatically checks AMD SEV-SNP v5 model reports. The Gateway has its own [Intel TDX attestation](/cloud/verification/cloud-api/gateway-attestation).
 
 The SDK checks the following properties of each AMD model report.
 
-1. **Hardware and firmware.** The SDK verifies the report signature and certificate chain. It fetches the revocation list and any missing certificates from the AMD Key Distribution Service (KDS). On AMD, `UpToDate` means the reported, committed, and launch firmware versions meet the SDK's [Turin baseline](https://github.com/nearai/inference-sdk/blob/v0.5.0-rc.1/rs/src/snp/report.rs).
+1. **Hardware and firmware.** The SDK verifies the report signature and certificate chain. It fetches the revocation list and any missing certificates from the AMD Key Distribution Service (KDS). On AMD, `UpToDate` means the reported, committed, and launch firmware versions meet the SDK's [Turin baseline](https://github.com/nearai/inference-sdk/blob/main/rs/src/snp/report.rs).
 2. **Freshness and identity.** It checks the signed `REPORT_DATA` against the client nonce and the model signing identity for the requested key mode.
 3. **Configuration.** The SDK verifies the configuration against the signed `HOST_DATA` field. It requires a key management service (KMS) as the configured key provider and compares the compose hash with the SHA-256 digest of the raw `app_compose` string. This check cannot establish whether KMS released a key.
 
