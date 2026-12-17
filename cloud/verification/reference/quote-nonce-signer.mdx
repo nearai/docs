@@ -172,10 +172,10 @@ async def check_near_report(report, nonce_hex, accepted_tcb_statuses, peer_spki_
         bound_identity = identity.ljust(32, b"\0")
     signed_data = bytes.fromhex(quote["report_data"])
     if "report_data" in report:
-        api_report_data = report["report_data"]
+        report_data = report["report_data"]
         if (
-            not isinstance(api_report_data, str)
-            or api_report_data.lower().removeprefix("0x") != signed_data.hex()
+            not isinstance(report_data, str)
+            or report_data.lower().removeprefix("0x") != signed_data.hex()
         ):
             raise ValueError("report_data does not match the verified quote")
     if signed_data != bound_identity + bytes.fromhex(nonce_hex):
@@ -287,10 +287,10 @@ export async function checkNearReport(report, nonceHex, acceptedTcbStatuses, pee
     : Buffer.concat([identity, Buffer.alloc(32 - identity.length)]);
   const signedData = Buffer.from(quote.reportData);
   if (Object.hasOwn(report, 'report_data')) {
-    const apiReportData = report.report_data;
+    const reportData = report.report_data;
     if (
-      typeof apiReportData !== 'string' ||
-      apiReportData.toLowerCase().replace(/^0x/, '') !== signedData.toString('hex')
+      typeof reportData !== 'string' ||
+      reportData.toLowerCase().replace(/^0x/, '') !== signedData.toString('hex')
     ) {
       throw new Error('report_data does not match the verified quote');
     }
