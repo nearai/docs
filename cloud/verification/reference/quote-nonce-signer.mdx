@@ -3,7 +3,7 @@ title: "Quote, Nonce, and Signer Bindings"
 description: "Shared rules for reading verified quotes, checking freshness, and matching signing identities."
 ---
 
-Use this guide for Intel TDX quotes. For model reports with `dstack_attestation`, use the [SDK to verify AMD SEV-SNP or Intel TDX evidence](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports). The MRCONFIGID and RTMR3 checks below apply only to TDX.
+These checks apply to Intel TDX quotes. For `dstack_attestation`, use the [SDK verification flow](/cloud/verification/verify-with-sdk).
 
 ## Use a client-generated nonce
 
@@ -112,7 +112,7 @@ NRAS returns a JSON array whose first entry is `["JWT", "<token>"]`. The SDK ver
 
 ## Check a report in code
 
-These helpers run the quote, debug-mode, nonce, signer, configuration, and RTMR3 checks described above on one NEAR report. They read report data and measurements from the verified quote. Use them on `gateway_attestation` or standalone TDX candidates. If any candidate contains `dstack_attestation`, even an empty value, stop and use the [SDK verification flow](/cloud/verification/verify-with-sdk) for the request. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
+Use these helpers for `gateway_attestation` and standalone Intel TDX model reports. If a model report contains `dstack_attestation`, even an empty value, stop and use the SDK. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
 
 <Tabs>
 <Tab title="Python">

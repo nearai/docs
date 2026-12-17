@@ -39,9 +39,7 @@ NEAR AI Cloud's private inference provides three core guarantees:
 
 ### Trusted Execution Environment (TEE)
 
-Model services can provide CPU and GPU evidence. Verify each kind of evidence separately.
-
-- **[AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports)** protects a confidential virtual machine. Its signed report includes the guest launch measurement.
+NEAR AI Cloud combines Intel TDX and NVIDIA TEE technologies to create isolated, secure environments for AI computation:
 
 -  **[Intel TDX(Trust Domain Extensions)](https://www.intel.com/content/www/us/en/developer/tools/trust-domain-extensions/overview.html)** :
     Creates confidential virtual machines (CVMs) that isolate your AI workloads from the host system, preventing unauthorized access to data in memory.
@@ -116,7 +114,7 @@ NEAR AI Cloud operates through a distributed architecture consisting of an LLM G
 Each Private LLM Node provides secure, isolated AI inference capabilities:
 
 - **Standardized Hardware**: 8x NVIDIA H200 GPUs per node, optimized for high-performance inference
-- **CPU isolation**: Verify the model service with Intel TDX or AMD SEV-SNP evidence.
+- **Intel TDX-enabled CPUs**: Enable secure virtualization with hardware-enforced isolation
 - **Private-ML-SDK**: Manages secure model execution, attestation generation, and cryptographic signing
 - **Health Monitoring**: Automated liveness checks and monitoring ensure continuous availability
 
