@@ -13,7 +13,7 @@ Choose the evidence that records the images in your deployment:
 
 | Deployment structure | Evidence to use | JavaScript SDK helper |
 | --- | --- | --- |
-| Images are declared in the measured configuration | The raw `appCompose` authenticated by hardware verification | `verifyDeploymentImageProvenance` |
+| Images are declared in the measured configuration | The raw `appCompose` string bound to the verified hardware evidence | `verifyDeploymentImageProvenance` |
 | A launcher uses Compose Manager to deploy model services later | Authenticated Compose Manager actions and the referenced deployment file | `verifyComposeManagerDeploymentImageProvenance` |
 
 Configure separate image policies for the Gateway and each supported model deployment your application requires.
@@ -34,7 +34,7 @@ For example, a policy for `nearaidev/vllm-proxy-rs` covers the inference proxy i
 ## Images in the measured configuration
 
 1. Verify the [Gateway attestation](/cloud/verification/cloud-api/gateway-attestation) or each [model report](/cloud/verification/cloud-api/model-attestations) separately.
-2. Use the authenticated `appCompose` string from the verified deployment. For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), the SDK checks the configuration through `HOST_DATA`. For standalone Intel TDX quotes, [match the raw configuration to MRCONFIGID](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement).
+2. Use the raw `appCompose` string that matches the verified evidence. For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), the signed report covers the `HOST_DATA` value supplied by the hypervisor at launch. The SDK checks the configuration against that value. For standalone Intel TDX quotes, [match the raw configuration to MRCONFIGID](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement).
 3. Extract the immutable image digests (`@sha256:…`) required by your policy from that matched configuration.
 4. Cryptographically verify provenance for each required digest. Require the statement's subject to equal that digest exactly.
 5. Check the repository, build identity, workflow, ref, and source revision against your policy.
@@ -54,7 +54,7 @@ The default compose repository is `nearai/cvm-compose-files`. The helper selects
 
 ## What a passing policy establishes
 
-A passing provenance check authenticates the selected image builds and their recorded configuration. Model weights loaded separately by an engine require their own integrity and execution-binding checks.
+A passing provenance check authenticates the selected image builds and their recorded configuration. For AMD SEV-SNP, these checks cannot establish whether the guest applied the configuration or whether the key management service released a key. Model weights loaded separately by an engine require their own integrity and execution-binding checks.
 
 ## Missing evidence
 

@@ -28,7 +28,7 @@ Configure reusable deployment checks through the SDK's Gateway or model deployme
 
 Use a deployment policy when your application requires a particular AMD guest. Obtain approved measurements from a trusted build or release process independent of the report being verified.
 
-This Node.js example requires `@nearai/inference-sdk` v0.5.0 or later. Pass a `Set` of approved launch measurements as lowercase hexadecimal strings. The policy rejects any candidate with a missing or unapproved measurement, including Intel TDX candidates.
+This Node.js example requires `@nearai/inference-sdk` v0.5.0 or later. Pass a `Set` of approved launch measurements as lowercase hexadecimal strings. In the default key mode, every model report must contain an approved SNP launch measurement. If even one report uses Intel TDX or lacks an approved SNP measurement, the client stops before sending the prompt.
 
 ```javascript
 import { InferenceClient } from '@nearai/inference-sdk/node';
