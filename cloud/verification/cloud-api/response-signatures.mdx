@@ -56,9 +56,9 @@ For plaintext Text Completions, the resolved model must have `attestation_suppor
 
 On the four routes that use `Inference-Id`, a successful response with `X-Receipt-Status: unavailable` means the result is unverified. Do not repeat the inference request just to obtain a receipt.
 
-For E2EE v4, the same `X-Signing-Algo` header selects the model TEE signature. Send the complete encrypted envelope and matching ephemeral key headers. Require `signature_kind=provider_tee` and use the model receipt ID. A Gateway receipt cannot establish which model TEE produced the output.
+For E2EE v4, the Gateway supports model TEE signatures on Chat Completions, Embeddings, Score, Rerank, and Image Generations. Select the algorithm with the same `X-Signing-Algo` header. Send the complete encrypted envelope and matching ephemeral key headers. Require `signature_kind=provider_tee` and use the model receipt ID. A Gateway receipt cannot establish which model TEE produced the output.
 
-Unsupported routes and incomplete encryption parameters return HTTP 400. Omitting the signing header on a plaintext request preserves the route's existing behavior.
+Unsupported routes and incomplete encryption parameters return HTTP 400. If PQ signing is disabled or unavailable, the Gateway can return HTTP 503 before the route validates the encryption parameters. Omitting the signing header on a plaintext request preserves the route's existing behavior.
 
 | SDK | Verify Gateway attestation | Verify receipt on the returned key |
 | --- | --- | --- |
