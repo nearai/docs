@@ -106,7 +106,6 @@ class OpenAPIContractTests(unittest.TestCase):
         aliases = ("/v1/audio/transcriptions", "/v1/rerank", "/v1/score")
         for path in aliases:
             self.spec["paths"][path]["post"]["security"] = [{"ApiKeyAuth": []}]
-        self.spec["paths"]["/v1/users/contact-email/verify"]["post"].pop("security", None)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.prepare_sync(root)
@@ -115,8 +114,7 @@ class OpenAPIContractTests(unittest.TestCase):
             generated = json.loads((root / "api-reference/openapi.json").read_text())
             for path in aliases:
                 self.assertEqual(generated["paths"][path]["post"]["security"], [{"api_key": []}])
-            self.assertEqual(generated["paths"]["/v1/users/contact-email/verify"]["post"]["security"], [])
-            self.assertEqual(generated["paths"]["/v1/organizations"]["get"]["operationId"], "list_organizations")
+            self.assertEqual(generated["paths"]["/v1/models"]["get"]["operationId"], "models")
             before = {name: (root / name).read_bytes() for name in ("api-reference/openapi.json", "docs.json")}
             result = self.run_sync(generated, root)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -131,7 +129,7 @@ class OpenAPIContractTests(unittest.TestCase):
                 if failure == "scheme":
                     operation["security"] = [{"unknown_auth": []}]
                 else:
-                    operation["operationId"] = "list_organizations"
+                    operation["operationId"] = "chat_completions"
                 root = Path(directory)
                 self.prepare_sync(root)
                 before = {name: (root / name).read_bytes() for name in ("api-reference/openapi.json", "docs.json")}
@@ -238,15 +236,6 @@ class OpenAPIContractTests(unittest.TestCase):
                 generated["components"]["schemas"].keys(), self.spec["components"]["schemas"].keys()
             )
             self.assertIn("api_key", generated["components"]["securitySchemes"])
-
-    def test_public_operation_cannot_inherit_required_auth(self):
-        self.spec["paths"]["/v1/users/contact-email/verify"]["post"].pop("security", None)
-        with self.assertRaisesRegex(ValueError, "must allow anonymous access"):
-            validate_contract(self.spec)
-
-    def test_anonymous_security_alternative_is_valid(self):
-        self.spec["paths"]["/v1/users/contact-email/verify"]["post"]["security"] = [{}, {"api_key": []}]
-        validate_contract(self.spec)
 
     def test_undefined_inherited_security_is_rejected(self):
         self.spec["security"] = [{"unknown_auth": []}]
