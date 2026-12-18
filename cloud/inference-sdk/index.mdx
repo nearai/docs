@@ -94,11 +94,11 @@ Pass a [Golden Measurements](/cloud/verification/golden-measurements) verifier t
 
 The result includes the catalog digest, a Gateway report, and a list of model reports. **An empty model list means only the Gateway was checked.**
 
-Each successful report shows which [deployment checks](/cloud/verification/golden-measurements#match-an-attestation) passed.
+Each report shows the results of the [deployment checks](/cloud/verification/golden-measurements).
 
 | Check | Intel TDX | AMD SEV-SNP |
 | --- | --- | --- |
-| Boot measurements and images | `verified` | `verified` |
+| VM and containers configured at startup | `verified` | `verified` |
 | Key management service (KMS) measurement | `verified` | `unavailable` |
 | Compose Manager | `verified` when present | The SDK rejects reports with Compose Manager evidence. |
 
