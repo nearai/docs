@@ -176,35 +176,28 @@ For custom policies and cache settings, see the [Rust verification guide](https:
 
 ### Golden Measurements
 
-Set `golden_measurements` to `Some(GoldenMeasurementsOptions::default())` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `verify` to inspect a public model without an API key or a prompt.
+Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```rust
-use nearai_inference_sdk::{GoldenMeasurementsOptions, InferenceClient, InferenceClientOptions};
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = InferenceClient::with_options(InferenceClientOptions {
-        golden_measurements: Some(GoldenMeasurementsOptions::default()),
-        ..Default::default()
-    })?;
-    let result = client.verify("z-ai/glm-5.3-flash").await?;
-    println!("{:?}", result.golden_measurements);
-    Ok(())
-}
+let verifier = Arc::new(DefaultGoldenMeasurementsVerifier::default());
+let client = InferenceClient::with_options(InferenceClientOptions {
+    golden_measurements: Some(verifier.clone()),
+    ..Default::default()
+})?;
+let result = client.verify(model).await?;
+println!("{:?}", result.golden_measurements);
 ```
 
-`digest` identifies the catalog. Each entry in `models` describes a verified deployment. An empty vector means only the Gateway was checked.
+To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), construct the verifier with `DefaultGoldenMeasurementsVerifier::from_url(url, catalog_ttl)?`.
 
-To use a [different catalog](/cloud/inference-sdk#golden-measurements), replace `GoldenMeasurementsOptions::default()` with `GoldenMeasurementsOptions::from_url(url, std::time::Duration::from_secs(3600))` or construct the options from local files.
+If you already verified the Gateway and model reports, call `verify_golden_measurements(&gateway, &models, None).await?`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```rust
-use nearai_inference_sdk::GoldenCatalog;
-
 let catalog = GoldenCatalog::from_signed(&document, &bundle, files)?;
-let options = GoldenMeasurementsOptions::from_catalog(catalog);
+let result = verify_golden_measurements(&gateway, &models, Some(&catalog)).await?;
 ```
 
-Pass the original JSON as bytes, the signature bundle as a UTF-8 string, and the Compose files as a `Vec<Vec<u8>>`. Set `golden_measurements: Some(options)` on the client.
+Pass `Some(verifier.as_ref())` to reuse the client’s verifier or supply your own.
 
 ### Streaming and HTTP transport
 

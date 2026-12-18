@@ -90,14 +90,15 @@ Responses and Messages use Gateway signatures. See [Verification](/cloud/verific
 
 ### Golden Measurements
 
-Enable [Golden Measurements](/cloud/verification/golden-measurements) to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. If a check fails, the client stops the request before sending the prompt.
+Pass a [Golden Measurements](/cloud/verification/golden-measurements) verifier to the client to check the Gateway and each model deployment before sending a prompt. A mismatch stops the request.
 
-By default, the client downloads the latest production catalog and caches it for one hour.
+The default verifier caches the signed production catalog for one hour and reuses Compose files by digest. It checks the measurements on every request, even when the client reuses an attestation.
 
-- **Custom URL** — Pass the full URL of the catalog JSON. The SDK appends `.sigstore.json` to the path to fetch the signature bundle. Changing the download URL keeps the same trusted signer.
-- **Local files** — Build a `GoldenCatalog` from the JSON and signature bundle of one release. For Compose Manager, include the [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments). The client fetches attestations online and uses this catalog until you replace it.
+To use a mirror, give the verifier the full URL of the catalog JSON. The SDK appends `.sigstore.json` to the path for the signature bundle and keeps the same trusted signer.
 
-On AMD SEV-SNP, a successful result shows `verified` for boot and `unavailable` for the [KMS measurement](/cloud/verification/golden-measurements#amd-sev-snp).
+If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. To run the check offline, build a `GoldenCatalog` from one release’s JSON, signature bundle and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments).
+
+The result includes the catalog digest and a report for each deployment. On AMD SEV-SNP, a successful result shows `verified` for boot and `unavailable` for the [KMS measurement](/cloud/verification/golden-measurements#amd-sev-snp).
 
 See the examples for [JavaScript](/cloud/inference-sdk/javascript#golden-measurements), [Python](/cloud/inference-sdk/python#golden-measurements), [Rust](/cloud/inference-sdk/rust#golden-measurements), and [Go](/cloud/inference-sdk/go#golden-measurements).
 

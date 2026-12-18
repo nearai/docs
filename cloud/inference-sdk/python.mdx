@@ -178,34 +178,25 @@ For custom policies and cache settings, see the [Python verification guide](http
 
 ### Golden Measurements
 
-Set `golden_measurements=True` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `verify` to inspect a public model without an API key or a prompt.
+Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```python
-import asyncio
-
-from nearai_inference_sdk import InferenceClient
-
-
-async def main():
-    async with InferenceClient(golden_measurements=True) as client:
-        result = await client.verify("z-ai/glm-5.3-flash")
-        print(result.golden_measurements)
-
-
-asyncio.run(main())
+verifier = create_default_golden_measurements_verifier()
+async with InferenceClient(golden_measurements=verifier) as client:
+    result = await client.verify(model)
+    print(result.golden_measurements)
 ```
 
-The result dictionary includes the catalog `digest` and one entry in `models` per verified deployment. An empty list means only the Gateway was checked.
+To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), create the verifier with `create_default_golden_measurements_verifier(url=url)`.
 
-To use a [different catalog](/cloud/inference-sdk#golden-measurements), set `golden_measurements=url` or pass a local catalog as `golden_measurements=catalog`.
+If you already verified the Gateway and model reports, call `await verify_golden_measurements(gateway, models)`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```python
-from nearai_inference_sdk import GoldenCatalog
-
 catalog = GoldenCatalog(document, bundle, compose_files=files)
+result = await verify_golden_measurements(gateway, models, catalog=catalog)
 ```
 
-Pass the original JSON and signature bundle as `bytes` and the Compose files as a `list[bytes]`.
+Pass `verifier=verifier` to reuse the client’s verifier or supply your own.
 
 ### Streaming
 

@@ -337,49 +337,41 @@ For custom policies and cache settings, see the [Go verification guide](https://
 
 ### Golden Measurements
 
-Set `GoldenMeasurements` to `&nearai.GoldenMeasurementsOptions{}` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `Verify` to inspect a public model without an API key or a prompt.
+Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `Verify` to inspect a public model without sending a prompt.
 
 ```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"log"
-
-	nearai "github.com/nearai/inference-sdk/go"
-)
-
-func main() {
-	client, err := nearai.NewInferenceClient(nearai.InferenceOptions{
-		GoldenMeasurements: &nearai.GoldenMeasurementsOptions{},
-	})
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer client.Close()
-
-	result, err := client.Verify(context.Background(), "z-ai/glm-5.3-flash")
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Printf("%+v\n", result.GoldenMeasurements)
+verifier, err := nearai.CreateDefaultGoldenMeasurementsVerifier()
+if err != nil {
+	return err
 }
+client, err := nearai.NewInferenceClient(nearai.InferenceOptions{
+	GoldenMeasurements: verifier,
+})
+if err != nil {
+	return err
+}
+defer client.Close()
+
+result, err := client.Verify(ctx, model)
+if err != nil {
+	return err
+}
+fmt.Println(result.GoldenMeasurements)
 ```
 
-`Digest` identifies the catalog. Each entry in `Models` describes a verified deployment. An empty slice means only the Gateway was checked.
+To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), pass `nearai.GoldenMeasurementsOptions{URL: url}` to the factory.
 
-To use a [different catalog](/cloud/inference-sdk#golden-measurements), use `&nearai.GoldenMeasurementsOptions{URL: url}` or construct the options from local files.
+If you already verified the Gateway and model reports, call `nearai.VerifyGoldenMeasurements(ctx, gateway, models, nil)`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```go
 catalog, err := nearai.NewGoldenCatalog(document, bundle, files)
 if err != nil {
-	log.Fatal(err)
+	return err
 }
-options := &nearai.GoldenMeasurementsOptions{Catalog: catalog}
+result, err := nearai.VerifyGoldenMeasurements(ctx, gateway, models, catalog)
 ```
 
-Pass the original JSON and signature bundle as `[]byte` and the Compose files as a `[][]byte`. Set `GoldenMeasurements: options` on the client.
+Pass `verifier` as the last argument to reuse the client’s verifier or supply your own.
 
 ## OHTTP
 

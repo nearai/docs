@@ -170,27 +170,25 @@ console.log(`Verified ${receipt.signatureKind} response.`);
 
 ### Golden Measurements
 
-Set `goldenMeasurements: true` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `verify` to inspect a public model without an API key or a prompt.
+Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```javascript
-import { InferenceClient } from '@nearai/inference-sdk/node';
-
-const client = new InferenceClient({ goldenMeasurements: true });
-const result = await client.verify('z-ai/glm-5.3-flash');
+const verifier = createDefaultGoldenMeasurementsVerifier();
+const client = new InferenceClient({ goldenMeasurements: verifier });
+const result = await client.verify(model);
 console.log(result.goldenMeasurements);
 ```
 
-`digest` identifies the catalog. Each entry in `models` describes a verified deployment. An empty array means only the Gateway was checked.
+In a browser, use a CORS-enabled [catalog URL](/cloud/inference-sdk#golden-measurements) with `createDefaultGoldenMeasurementsVerifier({ url })` or supply a local catalog.
 
-To use a [different catalog](/cloud/inference-sdk#golden-measurements), set `goldenMeasurements: url` or pass a local catalog as `goldenMeasurements: catalog`. In a browser, use a CORS-enabled URL or local files.
+If you already verified the Gateway and model reports, call `await verifyGoldenMeasurements({ gateway, models })`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```javascript
-import { GoldenCatalog } from '@nearai/inference-sdk/node';
-
 const catalog = await GoldenCatalog.fromSigned(documentBytes, bundleText, composeFiles);
+const result = await verifyGoldenMeasurements({ gateway, models, catalog });
 ```
 
-Pass the original JSON as a `Uint8Array`, the signature bundle as a string, and the Compose files as a `Uint8Array[]`.
+Pass `{ gateway, models, verifier }` to reuse the client’s verifier or supply your own.
 
 ### Set a TCB policy
 
