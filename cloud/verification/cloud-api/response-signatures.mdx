@@ -48,9 +48,11 @@ This feature is unreleased. Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use th
 
 | Plaintext request | ID for `GET /v1/signature/{id}` |
 | --- | --- |
-| Chat Completions and eligible Text Completions | Completion ID |
+| Chat Completions and Text Completions | Completion ID |
 | Responses and Messages | Response or message ID |
 | Embeddings, Score, Rerank and Image Generations | `Inference-Id` response header, even if the body contains an `id` |
+
+For plaintext Text Completions, the resolved model must have `attestation_supported=true` in the model catalog. Otherwise, a request for an ML-DSA Gateway signature returns HTTP 400.
 
 On the four routes that use `Inference-Id`, a successful response with `X-Receipt-Status: unavailable` means the result is unverified. Do not repeat the inference request just to obtain a receipt.
 
