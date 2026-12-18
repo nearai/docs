@@ -15,6 +15,10 @@ Build the request body once and retain the exact bytes sent by the client. Retai
 
 For a model-signed Chat completion, send the canonical model ID with `x-no-aliasing: true` and route the request with `X-Model-Pub-Key` set to the verified model public key you selected. Keep the signing identity from that report with the original request.
 
+For E2EE v4 ML-DSA **model receipts**, use [the model verification steps](/cloud/guides/e2ee-chat-completions#post-quantum-profiles). Hash the exact encrypted request and response bodies with SHA-512, including stream framing.
+
+For classical signatures and plaintext ML-DSA Gateway receipts, use SHA-256.
+
 ```text
 request_hash  = SHA-256(exact request-body bytes)
 response_hash = SHA-256(exact response-body bytes)

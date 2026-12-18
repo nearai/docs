@@ -373,8 +373,14 @@ signature mismatch.
 
 **Attestation caching.** Reuse the client to cache verified model keys for up
 to 60 minutes by default. Set the attestation cache lifetime to zero to disable
-reuse. HTTP 409 with `stale_model_key` clears the affected entry. Only a new
-call from the application sends another request.
+reuse.
+
+**Replica recovery.** HTTP 409 with `error.code = "stale_model_key"` and HTTP
+429 or 503 with `error.code = "ephemeral_replica_unavailable"` retire the
+selected key. The SDK returns the error. On your next call it verifies another
+candidate from the cached report without extending the original expiry. It
+fetches fresh evidence if no eligible candidate remains or the cache expires.
+Ordinary rate limits and unclassified 429 or 503 responses keep the current key.
 
 **TLS binding.** Omit the model TLS fingerprint when routing through the
 Gateway. For a direct request with TLS binding, use a transport pinned to the
