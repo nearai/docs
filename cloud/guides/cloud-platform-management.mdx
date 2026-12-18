@@ -18,7 +18,6 @@ Calls that need a credential send `Authorization: Bearer <credential>`. Which cr
 | Session access token | a long token, no prefix | Signing in, or refreshing | Almost every call in this guide |
 | Refresh token | `rt_...` | Signing in | Getting a new access token, signing out |
 | API key | `sk-...` | [Create an API key](#api-keys) | `POST /v1/billing/costs`, and inference on cloud-api |
-| Reporting token | `rpt-...` | [Reporting tokens](#reporting-tokens) | Read-only usage reporting |
 
 Tokens issued by cloud-api are not accepted by cloud-platform. Sign in against cloud-platform as shown below. Unless a section says otherwise, the examples use `$ACCESS_TOKEN`.
 
@@ -335,7 +334,7 @@ Hours appear once they ended at least 2 hours ago. `complete_until` is the exclu
 
 ### Cost of individual requests
 
-Inference responses carry an `inference-id` header. Send up to 10,000 of these ids with an **API key** (not an access token) to get their costs:
+Every successful `/v1/chat/completions` and `/v1/messages` response, streaming or not, carries its billing request id in the `inference-id` header. Send up to 10,000 of these ids with an **API key** (not an access token) to get their costs:
 
 ```bash
 curl -X POST https://cloud-platform.near.ai/v1/billing/costs \
@@ -352,29 +351,9 @@ curl -X POST https://cloud-platform.near.ai/v1/billing/costs \
 }
 ```
 
+Do not use `x-request-id` for this: it matches no usage record and always costs 0. The `inference-id` value is the UUIDv5 of the response body `id` in the DNS namespace, so you can recompute it later from stored responses (Python: `uuid.uuid5(uuid.NAMESPACE_DNS, body_id)`).
+
 Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` will be removed on 2026-12-07, together with the usage balance endpoint. See the [migration guide](/cloud/guides/cloud-platform-migration).
-
-### Reporting tokens
-
-A reporting token (`rpt-...`) is a read-only credential for usage reporting, separate from API keys. Owners and admins manage them with an access token:
-
-```bash
-# Create (expires_at is optional)
-curl -X POST https://cloud-platform.near.ai/v1/organizations/$ORG_ID/reporting-tokens \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "finance", "expires_at": "2026-12-31T23:59:59Z"}'
-
-# List (prefixes and timestamps only)
-curl https://cloud-platform.near.ai/v1/organizations/$ORG_ID/reporting-tokens \
-  -H "Authorization: Bearer $ACCESS_TOKEN"
-
-# Revoke
-curl -X DELETE https://cloud-platform.near.ai/v1/organizations/$ORG_ID/reporting-tokens/$TOKEN_ID \
-  -H "Authorization: Bearer $ACCESS_TOKEN"
-```
-
-The `token` value is shown only in the create response. See the [Usage Reporting API](/cloud/guides/usage-reporting) for how reporting tokens are used.
 
 ## Next steps
 
