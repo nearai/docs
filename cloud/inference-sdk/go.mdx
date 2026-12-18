@@ -364,7 +364,7 @@ To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), pass
 If you already verified the Gateway and model reports, call `nearai.VerifyGoldenMeasurements(ctx, gateway, models, nil)`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```go
-catalog, err := nearai.NewGoldenCatalog(document, bundle, files)
+catalog, err := nearai.NewGoldenMeasurementsCatalog(document, bundle, files)
 if err != nil {
 	return err
 }

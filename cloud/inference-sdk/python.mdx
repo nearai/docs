@@ -192,7 +192,7 @@ To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), crea
 If you already verified the Gateway and model reports, call `await verify_golden_measurements(gateway, models)`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```python
-catalog = GoldenCatalog(document, bundle, compose_files=files)
+catalog = GoldenMeasurementsCatalog(document, bundle, compose_files=files)
 result = await verify_golden_measurements(gateway, models, catalog=catalog)
 ```
 

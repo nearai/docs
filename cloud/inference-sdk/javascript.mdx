@@ -184,7 +184,7 @@ In a browser, use a CORS-enabled [catalog URL](/cloud/inference-sdk#golden-measu
 If you already verified the Gateway and model reports, call `await verifyGoldenMeasurements({ gateway, models })`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```javascript
-const catalog = await GoldenCatalog.fromSigned(documentBytes, bundleText, composeFiles);
+const catalog = await GoldenMeasurementsCatalog.fromSigned(documentBytes, bundleText, composeFiles);
 const result = await verifyGoldenMeasurements({ gateway, models, catalog });
 ```
 

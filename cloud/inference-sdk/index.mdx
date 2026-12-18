@@ -106,7 +106,7 @@ The default verifier checks measurements on each request, even when the client r
 
 To use a mirror, pass the full catalog URL to the verifier. The SDK appends `.sigstore.json` to the URL path and checks the same trusted signer.
 
-If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. For offline checks, build a `GoldenCatalog` from one release’s JSON, signature bundle, and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments).
+If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. For offline checks, build a `GoldenMeasurementsCatalog` from one release’s JSON, signature bundle, and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments).
 
 See the examples for [JavaScript](/cloud/inference-sdk/javascript#golden-measurements), [Python](/cloud/inference-sdk/python#golden-measurements), [Rust](/cloud/inference-sdk/rust#golden-measurements), and [Go](/cloud/inference-sdk/go#golden-measurements).
 

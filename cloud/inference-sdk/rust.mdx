@@ -193,7 +193,7 @@ To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), cons
 If you already verified the Gateway and model reports, call `verify_golden_measurements(&gateway, &models, None).await?`. To check them offline, pass the signed catalog and the original Compose file bytes.
 
 ```rust
-let catalog = GoldenCatalog::from_signed(&document, &bundle, files)?;
+let catalog = GoldenMeasurementsCatalog::from_signed(&document, &bundle, files)?;
 let result = verify_golden_measurements(&gateway, &models, Some(&catalog)).await?;
 ```
 
