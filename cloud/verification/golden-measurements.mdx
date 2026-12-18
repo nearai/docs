@@ -1,0 +1,120 @@
+---
+title: "Golden Measurements"
+description: "Check the Gateway and model deployments against NEAR AI’s signed catalog before sending a prompt."
+---
+
+[Attestation](/cloud/verification) identifies the software measured at startup. Golden Measurements lets you check that software against [NEAR AI’s signed catalog of approved releases](https://github.com/nearai/golden-measurements/releases/latest) without maintaining your own allowlist.
+
+## Enable Golden Measurements
+
+The [Inference SDK preview](https://github.com/nearai/inference-sdk/pull/240) includes Golden Measurements as an optional check. When you enable it, the client sends your prompt only if the Gateway and all verified model deployments match the catalog.
+
+Try `verify` with a public model to see the results without an API key or a prompt.
+
+<Tabs>
+<Tab title="JavaScript" icon="/images/icons/languages/javascript.svg">
+
+```javascript
+import { InferenceClient } from '@nearai/inference-sdk/node';
+
+const client = new InferenceClient({ goldenMeasurements: true });
+const result = await client.verify('z-ai/glm-5.3-flash');
+console.log(result.goldenMeasurements);
+```
+
+This example uses Node.js. In a browser, use a [CORS-enabled mirror or a local catalog](#choose-a-catalog).
+
+</Tab>
+<Tab title="Python" icon="/images/icons/languages/python.svg">
+
+```python
+import asyncio
+
+from nearai_inference_sdk import InferenceClient
+
+
+async def main():
+    async with InferenceClient(golden_measurements=True) as client:
+        result = await client.verify("z-ai/glm-5.3-flash")
+        print(result.golden_measurements)
+
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab title="Rust" icon="/images/icons/languages/rust.png">
+
+```rust
+use nearai_inference_sdk::{
+    GoldenMeasurementsOptions, InferenceClient, InferenceClientOptions,
+};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = InferenceClient::with_options(InferenceClientOptions {
+        golden_measurements: Some(GoldenMeasurementsOptions::default()),
+        ..Default::default()
+    })?;
+    let result = client.verify("z-ai/glm-5.3-flash").await?;
+    println!("{:?}", result.golden_measurements);
+    Ok(())
+}
+```
+
+</Tab>
+<Tab title="Go" icon="/images/icons/languages/go.svg">
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    nearai "github.com/nearai/inference-sdk/go"
+)
+
+func main() {
+    client, err := nearai.NewInferenceClient(nearai.InferenceOptions{
+        GoldenMeasurements: &nearai.GoldenMeasurementsOptions{},
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer client.Close()
+
+    result, err := client.Verify(context.Background(), "z-ai/glm-5.3-flash")
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Printf("%+v\n", result.GoldenMeasurements)
+}
+```
+
+</Tab>
+</Tabs>
+
+For [inference](/cloud/verification/verify-with-sdk), add the same option to your existing client. The check runs automatically, so you can skip the separate `verify` call.
+
+## Read the result
+
+The SDK compares the application ID, VM configuration, boot measurements, and container image digests with the catalog. For Intel TDX deployments that use Compose Manager, it also checks the Compose files and the images they reference.
+
+| Field | What it tells you |
+| --- | --- |
+| `digest` | Compare this SHA-256 digest across clients to confirm they used the same catalog. |
+| `gateway` | The Gateway’s boot and key management service (KMS) checks. |
+| `models` | One result per verified [model deployment](/cloud/verification/cloud-api/model-attestations). An empty list means the SDK checked only the Gateway. |
+
+On [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), you can see `boot: verified` alongside `mrKms: unavailable`. The SNP report authenticates the launch measurement and omits the KMS measurement. Intel TDX reports cover both.
+
+## Choose a catalog
+
+By default, the SDK downloads the latest production catalog and verifies its Sigstore signature. The client caches the catalog for one hour and repeats the comparison before each inference request.
+
+- **Use a mirror.** Pass the full URL of `golden-measurements.json`. The SDK fetches the signature bundle from the same URL with `.sigstore.json` appended to the path and verifies the same signing identity.
+- **Pin a release.** Create a `GoldenCatalog` from the original JSON and signature bundle. For Compose Manager, use the repository, commit, and path in each required `compose_files` entry to fetch the file and pass its original bytes to the SDK. The client fetches attestations online and uses your catalog until you replace it.
+
+See the [SDK configuration examples](https://github.com/nearai/inference-sdk/blob/63cd4c408b8dc5295c09ea79880a44dbf2b1e198/GOLDEN_MEASUREMENTS.md#choose-a-catalog-source) for custom URLs, signing identities, and local files.
