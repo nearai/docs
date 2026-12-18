@@ -288,8 +288,9 @@ Sizes refer to decoded bytes. Neither profile is the default.
    `X-Encryption-Version` at `4`, set `X-Key-Mode` to `ephemeral` and
    set `X-Signing-Algo` to the same profile. For these profiles,
    `X-Model-Pub-Key` carries a routing identifier derived from both keys
-   and the model. Omit `X-Client-Pub-Key`. If the endpoint rejects the
-   profile, stop without switching algorithms.
+   and the model. Omit `X-Client-Pub-Key`. The client and model derive the
+   response key from the same HPKE context that protects the request.
+   If the endpoint rejects the profile, stop without switching algorithms.
 3. **Verify the completed response.** For streaming, require the authenticated
    end frame and the final stream marker. Use the first nonblank `id` in the
    decrypted response for `GET /v1/signature/{id}` with the same `signing_algo`.
@@ -363,9 +364,10 @@ client.verify_response(id).await?;
 ```
 </CodeGroup>
 
-The built-in verifier checks the TDX quote, TCB status, debug flag, runtime
-measurements and app composition. It applies your configured deployment and
-GPU evidence policy. Supply an independent workload policy to restrict which
+The built-in verifier supports Intel TDX and [AMD SEV-SNP model reports](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports).
+It checks the hardware evidence, TCB status, runtime measurements and app
+composition, then applies your deployment and GPU evidence policies.
+Gateway attestation uses Intel TDX. Supply an independent workload policy to restrict which
 deployments you trust. A verifier override takes responsibility for these checks.
 
 **Streaming and receipts.** Use the usual chat streaming interface. Keep the
