@@ -296,38 +296,62 @@ The Gateway supports Chat Completions (JSON and streaming), embeddings,
 reranking, scoring and image generation with compatible models. Direct
 requests also support text completions, including streaming.
 
-Use an `InferenceClient` and pass the algorithm on each request. Install the
-`pq` extra for Python. These examples assume `client` is configured and
-`payload` contains the exact model name and the endpoint's input fields.
+Configure the Gateway `InferenceClient` with E2EE v4 and an explicit signing
+algorithm. Both ML-DSA profiles use X-Wing and select an ephemeral model key
+automatically. Enabling E2EE alone keeps the classical default. Install the
+`pq` extra for Python.
+
+Use your existing client settings and chat inputs. These examples show a
+non-streaming request and the separate verification step.
 
 <CodeGroup>
 ```typescript JavaScript
-const results = await client.pqRequest("/v1/chat/completions", payload, {
-  algorithm: "ml-dsa-65",
-  onEvent: (event) => showPreview(event),
+const client = new InferenceClient({
+  ...options,
+  e2ee: true,
+  signingAlgo: 'ml-dsa-65',
 });
+
+const completion = await client.chat.completions.create({ model, messages });
+await client.verifyResponse(completion.id);
 ```
 
 ```python Python
-results = await client.pq_request(
-    "/v1/chat/completions", payload, algorithm="ml-dsa-87", on_event=show_preview
-)
+async with InferenceClient(
+    api_key, e2ee=True, signing_algo='ml-dsa-87'
+) as client:
+    completion = await client.chat.completions.create(model=model, messages=messages)
+    await client.verify_response(completion.id)
 ```
 
 ```go Go
-results, err := client.PQRequest(ctx, "/v1/chat/completions", payload, "ml-dsa-65",
-    func(event json.RawMessage) error { return showPreview(event) })
+options.E2EE = true
+options.SigningAlgo = nearai.MLDSA65
+client, err := nearai.NewInferenceClient(options)
 if err != nil {
+    return err
+}
+defer client.Close()
+
+completion, err := client.Chat.Completions.New(ctx, params)
+if err != nil {
+    return err
+}
+if _, err := client.VerifyResponse(ctx, completion.ID); err != nil {
     return err
 }
 ```
 
 ```rust Rust
-use nearai_inference_sdk::pq_v4::Profile;
+use nearai_inference_sdk::{InferenceClient, SigningAlgo};
 
-let results = client
-    .pq_request("/v1/chat/completions", &payload, Profile::MlDsa87, show_preview)
-    .await?;
+options.e2ee = true;
+options.signing_algo = SigningAlgo::MlDsa87;
+let client = InferenceClient::with_options(options)?;
+
+let completion = client.create_chat_completion(payload).await?;
+let id = completion["id"].as_str().ok_or("missing response ID")?;
+client.verify_response(id).await?;
 ```
 </CodeGroup>
 
@@ -336,17 +360,16 @@ measurements and app composition. It applies your configured deployment and
 GPU evidence policy. Supply an independent workload policy to restrict which
 deployments you trust. A verifier override takes responsibility for these checks.
 
-**Streaming and receipts.** Set `stream` to `true` to receive each authenticated
-event as it arrives. Treat previews as provisional. The call succeeds only
-after the end frame, stream marker and receipt verify. A JSON request returns
-a single result in the list. An authenticated abort ends the stream with an error.
+**Streaming and receipts.** Use the usual chat streaming interface. Keep the
+first nonempty response ID, which may arrive after the first event. Finish
+reading the stream before calling the response verification method. Treat
+output as provisional until verification succeeds. An authenticated abort or
+a truncated stream fails.
 
-The SDK retries transient receipt lookups up to twice. It never repeats the
-inference POST. If the receipt remains unavailable, the error contains the
-completed output and a verification record. Keep the record private and intact.
-Use the saved ID and algorithm to fetch the receipt again and verify it against
-the record. Without a lookup ID, the output remains unverified. A signature
-mismatch is a verification failure.
+If a receipt is temporarily unavailable, retry verification with the same
+client and ID while the record is cached. This repeats the lookup without
+repeating inference. A missing ID leaves the result unverified. Reject a
+signature mismatch.
 
 **Attestation caching.** Reuse the client to cache verified model keys for up
 to 60 minutes by default. Set the attestation cache lifetime to zero to disable
@@ -357,9 +380,8 @@ call from the application sends another request.
 Gateway. For a direct request with TLS binding, use a transport pinned to the
 expected SHA-256 digest of the peer's public key (SPKI) and request
 `include_tls_fingerprint=true`. Browsers cannot check the live peer SPKI.
-The Node client supports explicit pinning. In Python, use
-`create_pinned_tls_client` with the same digest for the low-level helper.
-These PQ requests do not support OHTTP.
+Use the Node entry point for Gateway TLS pinning in JavaScript. These
+profiles do not support OHTTP.
 
 A combined report can contain a separate Gateway key. Encrypted inference
 still uses the model receipt. See [Gateway receipts](/cloud/verification/cloud-api/response-signatures#post-quantum-gateway-receipts)
