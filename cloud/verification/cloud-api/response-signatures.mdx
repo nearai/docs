@@ -43,15 +43,20 @@ This feature is unreleased. Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use th
 
 1. Call `GET /v1/attestation/report` with the selected `signing_algo` and a fresh `nonce` of 32 random bytes in lowercase hex. Omit `model` for a Gateway-only quote. For TLS binding, set `include_tls_fingerprint=true` and obtain the peer’s SHA-256 SPKI digest from the verified connection.
 2. Use the SDK's Gateway attestation verifier with the original challenge, selected algorithm, `gateway_attestation`, optional verified peer digest and your workload policy. Retain the resulting key. The JSON `report_data` field alone cannot establish trust.
-3. Set `X-Gateway-Signing-Algo` on a supported plaintext request. The Gateway signs the exact request and response bodies, including stream framing.
-4. After the response ends, fetch the signature by ID with the same `signing_algo`. Require `signature_kind=gateway` and verify the ID and body bytes with the retained key.
+3. Set `X-Signing-Algo` to the selected algorithm. On supported plaintext requests this selects one Gateway receipt, even when the model could sign the response. The Gateway signs the exact request and response bodies, including stream framing.
+4. After the response ends, fetch the signature by the ID below with the same `signing_algo`. Require `signature_kind=gateway` and verify the ID and body bytes with the retained Gateway key.
 
-| Request | Effect of `X-Gateway-Signing-Algo` |
+| Plaintext request | ID for `GET /v1/signature/{id}` |
 | --- | --- |
-| Plaintext Chat Completions | Selects one Gateway receipt in place of the model receipt. Omit this header if you need the model as signer. |
-| Responses and Messages | Selects the Gateway receipt algorithm. |
-| Plaintext text completions | Supported only where Gateway signing is available for the model. |
-| Encrypted requests, embeddings, scoring, reranking and image generation | Rejected with HTTP 400. Omit this header. |
+| Chat Completions and eligible Text Completions | Completion ID |
+| Responses and Messages | Response or message ID |
+| Embeddings, Score, Rerank and Image Generations | `Inference-Id` response header, even if the body contains an `id` |
+
+On the four routes that use `Inference-Id`, a successful response with `X-Receipt-Status: unavailable` means the result is unverified. Do not repeat the inference request just to obtain a receipt.
+
+For E2EE v4, the same `X-Signing-Algo` header selects the model TEE signature. Send the complete encrypted envelope and matching ephemeral key headers. Require `signature_kind=provider_tee` and use the model receipt ID. A Gateway receipt cannot establish which model TEE produced the output.
+
+Unsupported routes and incomplete encryption parameters return HTTP 400. Omitting the signing header on a plaintext request preserves the route's existing behavior.
 
 | SDK | Verify Gateway attestation | Verify receipt on the returned key |
 | --- | --- | --- |
