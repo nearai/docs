@@ -3292,7 +3292,7 @@
           "Organizations"
         ],
         "summary": "Get organization settings",
-        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRetrieve organization settings including system prompt and other configuration.",
+        "description": "**Legacy reference:** use the current Cloud Platform API reference at https://docs.near.ai/api-reference/cloud-platform/introduction for account and billing operations. See https://docs.near.ai/cloud/guides/cloud-platform-migration for removed endpoints and authentication changes. This entry is retained for migration and is not a statement of current availability.\n\nRetrieve organization settings.",
         "operationId": "get_organization_settings",
         "parameters": [
           {
@@ -10621,12 +10621,6 @@
           "fallback_enabled": {
             "type": "boolean",
             "description": "Whether requests may use providers configured as fallbacks."
-          },
-          "system_prompt": {
-            "type": [
-              "string",
-              "null"
-            ]
           }
         }
       },
@@ -10700,13 +10694,6 @@
               "null"
             ],
             "description": "Enable/disable configured fallback providers. Null restores the default."
-          },
-          "system_prompt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "System prompt for the organization"
           }
         }
       },
