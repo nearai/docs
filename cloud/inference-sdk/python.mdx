@@ -181,6 +181,8 @@ For custom policies and cache settings, see the [Python verification guide](http
 Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```python
+from nearai_inference_sdk import InferenceClient, create_default_golden_measurements_verifier
+
 verifier = create_default_golden_measurements_verifier()
 async with InferenceClient(golden_measurements=verifier) as client:
     result = await client.verify(model)
@@ -189,11 +191,16 @@ async with InferenceClient(golden_measurements=verifier) as client:
 
 To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), create the verifier with `create_default_golden_measurements_verifier(url=url)`.
 
-If you already verified the Gateway and model reports, call `await verify_golden_measurements(gateway, models)`. To check them offline, pass the signed catalog and the original Compose file bytes.
+If you already verified the Gateway and model reports, call `await verify_golden_measurements(gateway, models)`. For offline checks, use the original bytes of the catalog JSON, signature bundle, and required Compose files.
 
 ```python
-catalog = GoldenMeasurementsCatalog(document, bundle, compose_files=files)
-result = await verify_golden_measurements(gateway, models, catalog=catalog)
+from nearai_inference_sdk import GoldenMeasurementsCatalog, verify_golden_measurements
+
+catalog = GoldenMeasurementsCatalog.from_signed(
+    catalog_json, signature_bundle, compose_files=compose_files
+)
+summary = await verify_golden_measurements(gateway, models, catalog=catalog)
+print(summary)
 ```
 
 Pass `verifier=verifier` to reuse the client’s verifier or supply your own.

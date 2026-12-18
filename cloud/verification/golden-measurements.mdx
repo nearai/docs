@@ -71,12 +71,14 @@ The `docker_compose_file` field in the verified `app_compose` configuration list
 
 Compose Manager can deploy containers after the VM starts. The SDK verifies these deployments only for Intel TDX models.
 
-Verify the manager’s TDX quote and action log. Check that the model and manager reports authenticate the same instance ID. Look up the manager image from each `compose_manager_started` action in `images`.
+Verify the manager’s TDX quote and action log. Check that the model and manager reports authenticate the same instance ID. For each `compose_manager_started` action, match the manager image’s normalized name and full `sha256:` digest against `images`.
 
 1. For each file, keep the latest `compose_up` or `compose_down` action. Check only files whose last action was `compose_up`. At least one must remain.
 2. Look up `compose_files[file_sha256]` and match its `path` to the action’s `file`.
 3. Fetch the file using the catalog entry’s `repo`, `commit`, and `path`. Hash the original bytes and compare the result with `file_sha256`.
-4. For each image reference that includes a digest, check the name and digest against `images`.
+4. Require a full `sha256:` digest for each external image in the file. Match the normalized name and digest together against `images`.
+
+A managed service with `build` can omit `image`. If it sets both `build` and `image`, it can omit the digest only with `pull_policy: build`. The file hash covers the build instructions. It cannot establish the digest of the resulting image.
 
 A match covers the recorded configuration. A logged `compose_up` can fail, so the log alone cannot establish which deployment served a request or which model weights it loaded.
 

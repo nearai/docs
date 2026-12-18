@@ -361,14 +361,18 @@ fmt.Println(result.GoldenMeasurements)
 
 To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), pass `nearai.GoldenMeasurementsOptions{URL: url}` to the factory.
 
-If you already verified the Gateway and model reports, call `nearai.VerifyGoldenMeasurements(ctx, gateway, models, nil)`. To check them offline, pass the signed catalog and the original Compose file bytes.
+If you already verified the Gateway and model reports, call `nearai.VerifyGoldenMeasurements(ctx, gateway, models, nil)`. For offline checks, use the original bytes of the catalog JSON, signature bundle, and required Compose files.
 
 ```go
-catalog, err := nearai.NewGoldenMeasurementsCatalog(document, bundle, files)
+catalog, err := nearai.NewGoldenMeasurementsCatalogFromSigned(catalogJSON, signatureBundle, composeFiles)
 if err != nil {
 	return err
 }
-result, err := nearai.VerifyGoldenMeasurements(ctx, gateway, models, catalog)
+summary, err := nearai.VerifyGoldenMeasurements(ctx, gateway, models, catalog)
+if err != nil {
+	return err
+}
+fmt.Println(summary)
 ```
 
 Pass `verifier` as the last argument to reuse the client’s verifier or supply your own.

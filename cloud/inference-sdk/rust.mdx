@@ -179,6 +179,9 @@ For custom policies and cache settings, see the [Rust verification guide](https:
 Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```rust
+use std::sync::Arc;
+use nearai_inference_sdk::{DefaultGoldenMeasurementsVerifier, InferenceClient, InferenceClientOptions};
+
 let verifier = Arc::new(DefaultGoldenMeasurementsVerifier::default());
 let client = InferenceClient::with_options(InferenceClientOptions {
     golden_measurements: Some(verifier.clone()),
@@ -190,11 +193,14 @@ println!("{:?}", result.golden_measurements);
 
 To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), construct the verifier with `DefaultGoldenMeasurementsVerifier::from_url(url, catalog_ttl)?`.
 
-If you already verified the Gateway and model reports, call `verify_golden_measurements(&gateway, &models, None).await?`. To check them offline, pass the signed catalog and the original Compose file bytes.
+If you already verified the Gateway and model reports, call `verify_golden_measurements(&gateway, &models, None).await?`. For offline checks, use the original catalog JSON bytes (`&[u8]`), signature bundle text (`&str`), and required Compose file bytes (`Vec<Vec<u8>>`).
 
 ```rust
-let catalog = GoldenMeasurementsCatalog::from_signed(&document, &bundle, files)?;
-let result = verify_golden_measurements(&gateway, &models, Some(&catalog)).await?;
+use nearai_inference_sdk::{verify_golden_measurements, GoldenMeasurementsCatalog};
+
+let catalog = GoldenMeasurementsCatalog::from_signed(&catalog_json, &signature_bundle, compose_files)?;
+let summary = verify_golden_measurements(&gateway, &models, Some(&catalog)).await?;
+println!("{summary:?}");
 ```
 
 Pass `Some(verifier.as_ref())` to reuse the client’s verifier or supply your own.
