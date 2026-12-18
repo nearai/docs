@@ -353,7 +353,7 @@ curl -X POST https://cloud-platform.near.ai/v1/billing/costs \
 
 Do not use `x-request-id` for this: it matches no usage record and always costs 0. The `inference-id` value is the UUIDv5 of the response body `id` in the DNS namespace, so you can recompute it later from stored responses (Python: `uuid.uuid5(uuid.NAMESPACE_DNS, body_id)`).
 
-Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call is served by `https://cloud-platform.near.ai`; the copy on `https://cloud-api.near.ai` will be removed on 2026-12-07, together with the usage balance endpoint. See the [migration guide](/cloud/guides/cloud-platform-migration).
+Ids with no usage record come back with a cost of 0 and a `warning`. Usage can take a few seconds to appear after a request finishes. This call and the usage balance endpoint are served by `https://cloud-platform.near.ai` only. See the [migration guide](/cloud/guides/cloud-platform-migration).
 
 ## Next steps
 
