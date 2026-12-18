@@ -90,15 +90,23 @@ Responses and Messages use Gateway signatures. See [Verification](/cloud/verific
 
 ### Golden Measurements
 
-Pass a [Golden Measurements](/cloud/verification/golden-measurements) verifier to the client to check the Gateway and each model deployment before sending a prompt. A mismatch stops the request.
+Pass a [Golden Measurements](/cloud/verification/golden-measurements) verifier to the client to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. A mismatch stops the request before the client sends your prompt.
 
-The default verifier caches the signed production catalog for one hour and reuses Compose files by digest. It checks the measurements on every request, even when the client reuses an attestation.
+The result includes the catalog digest, a Gateway report, and a list of model reports. **An empty model list means only the Gateway was checked.**
 
-To use a mirror, give the verifier the full URL of the catalog JSON. The SDK appends `.sigstore.json` to the path for the signature bundle and keeps the same trusted signer.
+Each successful report shows which [deployment checks](/cloud/verification/golden-measurements#match-an-attestation) passed.
 
-If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. To run the check offline, build a `GoldenCatalog` from one release’s JSON, signature bundle and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments).
+| Check | Intel TDX | AMD SEV-SNP |
+| --- | --- | --- |
+| Boot measurements and images | `verified` | `verified` |
+| Key management service (KMS) measurement | `verified` | `unavailable` |
+| Compose Manager | `verified` when present | The SDK rejects reports with Compose Manager evidence. |
 
-The result includes the catalog digest and a report for each deployment. On AMD SEV-SNP, a successful result shows `verified` for boot and `unavailable` for the [KMS measurement](/cloud/verification/golden-measurements#amd-sev-snp).
+The default verifier checks measurements on each request, even when the client reuses an attestation. It caches the production catalog for one hour and reuses Compose files by digest.
+
+To use a mirror, pass the full catalog URL to the verifier. The SDK appends `.sigstore.json` to the URL path and checks the same trusted signer.
+
+If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. For offline checks, build a `GoldenCatalog` from one release’s JSON, signature bundle, and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments).
 
 See the examples for [JavaScript](/cloud/inference-sdk/javascript#golden-measurements), [Python](/cloud/inference-sdk/python#golden-measurements), [Rust](/cloud/inference-sdk/rust#golden-measurements), and [Go](/cloud/inference-sdk/go#golden-measurements).
 

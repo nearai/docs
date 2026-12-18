@@ -3,9 +3,16 @@ title: "Golden Measurements"
 description: "Check whether NEAR AI has approved the software in a Gateway or model attestation."
 ---
 
-[Attestation](/cloud/verification) tells you what a service measured at startup. [Golden Measurements](https://github.com/nearai/golden-measurements) lists the values NEAR AI approves for production. To check a container image, read its name and digest from the attested configuration and look up that pair in the signed catalog.
+[Attestation](/cloud/verification) tells you what a service measured at startup. [Golden Measurements](https://github.com/nearai/golden-measurements) lets you compare those measurements with NEAR AI’s signed catalog of approved software and VM configurations.
 
-[Enable Golden Measurements in the Inference SDK](/cloud/inference-sdk#golden-measurements) or follow the steps below to verify a deployment directly.
+[Enable Golden Measurements in the Inference SDK](/cloud/inference-sdk#golden-measurements) to run these checks before sending a prompt, or follow the steps below to check a deployment yourself.
+
+| Check | Gateway | Model service |
+| --- | --- | --- |
+| Application ID | `keys.app_ids.cloud_api` | `keys.app_ids.inference` |
+| OS image `kind` | `cloud_api` | `inference` |
+| Hardware | Intel TDX | Intel TDX or AMD SEV-SNP |
+| Container images | Gateway boot images | Model boot images and [Compose Manager images](#check-compose-manager-deployments) when present |
 
 ## Verify a release
 
@@ -20,45 +27,41 @@ cosign verify-blob golden-measurements.json \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
 ```
 
-In the verified JSON, check that `schema_version` is `1`, `environment` is `prod`, and the identity and issuer in `signing` match the values above.
+Check that `environment` is `prod` and that the identity and issuer in `signing` match the values above. The field mappings below apply to catalogs with `schema_version` set to `1`.
 
 ## Check when an entry is valid
 
-For each new entry, the publisher sets `valid_from` to four hours after `published_at`. Adding a new image digest leaves earlier approvals in place.
+Check each entry against the current UTC time. Accept it starting at `valid_from` and reject it starting at `revoked_at`, if present. New entries become valid four hours after publication. Earlier image digests can remain valid alongside newer ones.
 
-Use the current UTC time to check each entry. Accept it starting at `valid_from`. If the entry has a `revoked_at` timestamp, reject it from that instant onward.
-
-Refresh the catalog to include revocations published since your last download.
+Use the latest signed catalog to include recent revocations. An older release can still have a valid signature.
 
 ## Match an attestation
 
-First verify the [Gateway report](/cloud/verification/cloud-api/gateway-attestation) and [model reports](/cloud/verification/cloud-api/model-attestations), including their nonce and configuration bindings. Compare each verified deployment with the same signed catalog.
+Verify the [Gateway report](/cloud/verification/cloud-api/gateway-attestation) and [model reports](/cloud/verification/cloud-api/model-attestations), including their nonce and configuration bindings. Use the same signed catalog for every report.
 
-| Catalog field | What to match |
-| --- | --- |
-| `keys.app_ids` | Compare the application ID with `keys.app_ids.cloud_api` for the Gateway or `keys.app_ids.inference` for a model. |
-| `os_images` | Look up the OS image hash. The entry’s `kind` must be `cloud_api` for the Gateway or `inference` for a model. |
-| `os_images[hash].shapes` | Match the VM configuration and boot measurements to a single shape. If the shape has its own `valid_from`, check it too. |
-| `images` | For each image in the measured boot Compose configuration, look up its normalized name and full `sha256:` digest. |
-| `compose_files` | For deployments that use Compose Manager, match each active file by its SHA-256 digest and path. |
+Match the application ID for the service, then look up `os_images[hash]` and check its `kind`. The hardware determines where to find the hash and which measurements to compare.
 
-### Intel TDX
+| Check | Intel TDX | AMD SEV-SNP |
+| --- | --- | --- |
+| OS image hash | Read `os-image-hash` from the [replayed event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log). | Use `vm_config.os_image_hash` to find the candidate image. |
+| Boot measurements | Match the quote’s MRTD and RTMR0–2 to `mrtd`, `rtmr0`, `rtmr1`, and `rtmr2`. | Match the signed launch digest to `measurement`. |
+| Key management service (KMS) | Find the `mr-kms` event value in `keys.accepted_mr_kms`. | The configuration names the key provider. The report omits the KMS measurement. |
 
-For the Gateway and Intel models, replay the [event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) to authenticate the OS image hash and the `mr-kms` event. Match the quote’s MRTD and RTMR0–2 to the shape’s `mrtd`, `rtmr0`, `rtmr1`, and `rtmr2`. Check that the key management service (KMS) measurement appears in `keys.accepted_mr_kms`.
+In `os_images[hash].shapes`, find **one shape** that matches both the boot measurements and every listed `vm_config` field. Check the shape’s own `valid_from` if present.
 
-### AMD SEV-SNP
+For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), check the application ID and Compose hash bound to `HOST_DATA`. If the shape specifies `vcpu_type` or `guest_features`, read them from the JSON string in `vm_config.sev_snp_measurement`.
 
-Use `vm_config.os_image_hash` to find the candidate OS image. Match the signed launch measurement to the shape’s `measurement`. If the shape specifies `vcpu_type` or `guest_features`, parse the JSON string in `vm_config.sev_snp_measurement` and compare the corresponding fields.
-
-Check the application ID and Compose hash bound to `HOST_DATA`. The [SNP configuration](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) specifies KMS as the key provider. SNP reports omit the KMS measurement.
+Each external image in the boot Compose configuration must include a full `sha256:` digest. Look up the normalized image name and digest together in `images`.
 
 ### Check Compose Manager deployments
 
-For deployments that use Compose Manager, verify its TDX quote and action log. Match the authenticated instance ID to the one in the model’s TDX evidence. Check each `compose_manager_started` image against `images`.
+The SDK supports Compose Manager on Intel TDX models only. Verify the manager’s TDX quote and action log. Check that the model and manager reports authenticate the same instance ID. Look up each `compose_manager_started` image in `images`.
 
-1. For each file, consider only `compose_up` and `compose_down` actions. Keep the file if the latest of these actions is `compose_up`.
+1. For each file, keep the latest `compose_up` or `compose_down` action. Check only files whose last action was `compose_up`. At least one must remain.
 2. Look up `compose_files[file_sha256]` and match its `path` to the action’s `file`.
 3. Fetch the file using the catalog entry’s `repo`, `commit`, and `path`. Hash the original bytes and compare the result with `file_sha256`.
-4. Check the file’s image names and digests against `images`.
+4. For each image reference that includes a digest, check the name and digest against `images`.
 
-A deployment matches when every required lookup succeeds and each entry is valid. The [catalog reference](https://github.com/nearai/golden-measurements/blob/main/docs/reading.md) includes field mappings, image name normalization, and a worked example.
+A match covers the recorded configuration. A logged `compose_up` can fail, so the log alone cannot establish which deployment served a request or which model weights it loaded.
+
+See the [catalog reference](https://github.com/nearai/golden-measurements/blob/main/docs/reading.md) for field mappings, image name normalization, and a worked example.
