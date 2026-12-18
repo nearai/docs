@@ -174,7 +174,38 @@ See [Verification](/cloud/inference-sdk#verification) for receipt IDs and signat
 
 Response records expire 60 minutes after the full response is read, by default. Verify each response before its record expires or the client closes.
 
-To check a deployment without sending a prompt, call `await client.verify(model)`. For custom policies and cache settings, see the [Python verification guide](https://github.com/nearai/inference-sdk/blob/main/py/docs/verification-guide.md).
+For custom policies and cache settings, see the [Python verification guide](https://github.com/nearai/inference-sdk/blob/main/py/docs/verification-guide.md).
+
+### Golden Measurements
+
+Set `golden_measurements=True` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `verify` to inspect a public model without an API key or a prompt.
+
+```python
+import asyncio
+
+from nearai_inference_sdk import InferenceClient
+
+
+async def main():
+    async with InferenceClient(golden_measurements=True) as client:
+        result = await client.verify("z-ai/glm-5.3-flash")
+        print(result.golden_measurements)
+
+
+asyncio.run(main())
+```
+
+The result dictionary includes the catalog `digest` and one entry in `models` per verified deployment. An empty list means only the Gateway was checked.
+
+To use a [different catalog](/cloud/inference-sdk#golden-measurements), set `golden_measurements=url` or pass a local catalog as `golden_measurements=catalog`.
+
+```python
+from nearai_inference_sdk import GoldenCatalog
+
+catalog = GoldenCatalog(document, bundle, compose_files=files)
+```
+
+Pass the original JSON and signature bundle as `bytes` and the Compose files as a `list[bytes]`.
 
 ### Streaming
 

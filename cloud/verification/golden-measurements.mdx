@@ -1,120 +1,62 @@
 ---
 title: "Golden Measurements"
-description: "Check the Gateway and model deployments against NEAR AI’s signed catalog before sending a prompt."
+description: "Check whether NEAR AI has approved the software in a Gateway or model attestation."
 ---
 
-[Attestation](/cloud/verification) identifies the software measured at startup. Golden Measurements lets you check that software against [NEAR AI’s signed catalog of approved releases](https://github.com/nearai/golden-measurements/releases/latest) without maintaining your own allowlist.
+[Attestation](/cloud/verification) tells you what a service measured at startup. [Golden Measurements](https://github.com/nearai/golden-measurements) lists the values NEAR AI approves for production. For example, you can take a container image from the attested configuration and look up its name and digest in this signed catalog.
 
-## Enable Golden Measurements
+You can [enable this check in the Inference SDK](/cloud/inference-sdk#golden-measurements) or use the release files directly.
 
-The [Inference SDK preview](https://github.com/nearai/inference-sdk/pull/240) includes Golden Measurements as an optional check. When you enable it, the client sends your prompt only if the Gateway and all verified model deployments match the catalog.
+## Verify a release
 
-Try `verify` with a public model to see the results without an API key or a prompt.
+The [publication workflow](https://github.com/nearai/golden-measurements/blob/main/docs/build.md) verifies the previous catalog, adds new measurements and revocations, and publishes a signed release when the contents change.
 
-<Tabs>
-<Tab title="JavaScript" icon="/images/icons/languages/javascript.svg">
+Download `golden-measurements.json` and `golden-measurements.json.sigstore.json` from the [same production release](https://github.com/nearai/golden-measurements/releases/latest). The second file is a Sigstore bundle containing the signature, certificate, and transparency log proof. Use [Cosign](https://github.com/sigstore/cosign) to verify the original JSON bytes against the publishing workflow’s identity.
 
-```javascript
-import { InferenceClient } from '@nearai/inference-sdk/node';
-
-const client = new InferenceClient({ goldenMeasurements: true });
-const result = await client.verify('z-ai/glm-5.3-flash');
-console.log(result.goldenMeasurements);
+```bash
+cosign verify-blob golden-measurements.json \
+  --bundle golden-measurements.json.sigstore.json \
+  --certificate-identity 'https://github.com/nearai/golden-measurements/.github/workflows/publish.yml@refs/heads/main' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
 ```
 
-This example uses Node.js. In a browser, use a [CORS-enabled mirror or a local catalog](#choose-a-catalog).
+In the verified JSON, check that `schema_version` is `1`, `environment` is `prod`, and the identity and issuer in `signing` match the values above.
 
-</Tab>
-<Tab title="Python" icon="/images/icons/languages/python.svg">
+## Check when an entry is valid
 
-```python
-import asyncio
+The catalog keeps earlier approvals so that several versions can run during a rollout. An entry becomes valid at `valid_from` and stops being valid at `revoked_at`, if set. Use the current UTC time for both comparisons.
 
-from nearai_inference_sdk import InferenceClient
+New entries have a four-hour notice period. For example, [prod-2026-12-17](https://github.com/nearai/golden-measurements/releases/tag/prod-2026-12-17) added `nearaidev/sglang@sha256:108786883c74…` at 22:08:49 UTC. Its `valid_from` was 02:08:49 UTC the next day. Earlier digests remained valid alongside it.
 
+Revocations appear in subsequent releases. Refresh the catalog to pick them up.
 
-async def main():
-    async with InferenceClient(golden_measurements=True) as client:
-        result = await client.verify("z-ai/glm-5.3-flash")
-        print(result.golden_measurements)
+## Match an attestation
 
+First verify the [Gateway report](/cloud/verification/cloud-api/gateway-attestation) and [model reports](/cloud/verification/cloud-api/model-attestations), including their nonce and configuration bindings. Compare each verified deployment with the same signed catalog.
 
-asyncio.run(main())
-```
-
-</Tab>
-<Tab title="Rust" icon="/images/icons/languages/rust.png">
-
-```rust
-use nearai_inference_sdk::{
-    GoldenMeasurementsOptions, InferenceClient, InferenceClientOptions,
-};
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = InferenceClient::with_options(InferenceClientOptions {
-        golden_measurements: Some(GoldenMeasurementsOptions::default()),
-        ..Default::default()
-    })?;
-    let result = client.verify("z-ai/glm-5.3-flash").await?;
-    println!("{:?}", result.golden_measurements);
-    Ok(())
-}
-```
-
-</Tab>
-<Tab title="Go" icon="/images/icons/languages/go.svg">
-
-```go
-package main
-
-import (
-    "context"
-    "fmt"
-    "log"
-
-    nearai "github.com/nearai/inference-sdk/go"
-)
-
-func main() {
-    client, err := nearai.NewInferenceClient(nearai.InferenceOptions{
-        GoldenMeasurements: &nearai.GoldenMeasurementsOptions{},
-    })
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer client.Close()
-
-    result, err := client.Verify(context.Background(), "z-ai/glm-5.3-flash")
-    if err != nil {
-        log.Fatal(err)
-    }
-    fmt.Printf("%+v\n", result.GoldenMeasurements)
-}
-```
-
-</Tab>
-</Tabs>
-
-For [inference](/cloud/verification/verify-with-sdk), add the same option to your existing client. The check runs automatically, so you can skip the separate `verify` call.
-
-## Read the result
-
-The SDK compares the application ID, VM configuration, boot measurements, and container image digests with the catalog. For Intel TDX deployments that use Compose Manager, it also checks the Compose files and the images they reference.
-
-| Field | What it tells you |
+| Catalog field | What to match |
 | --- | --- |
-| `digest` | Compare this SHA-256 digest across clients to confirm they used the same catalog. |
-| `gateway` | The Gateway’s boot and key management service (KMS) checks. |
-| `models` | One result per verified [model deployment](/cloud/verification/cloud-api/model-attestations). An empty list means the SDK checked only the Gateway. |
+| `keys.app_ids` | Match the application ID to `cloud_api` for the Gateway or `inference` for a model. |
+| `os_images` | Look up the OS image hash and check that the entry’s `kind` matches the same role. |
+| `os_images[hash].shapes` | Match the VM configuration and boot measurements to a single shape. If the shape has its own `valid_from`, check it too. |
+| `images` | For each image in the measured boot Compose configuration, look up its normalized name and full `sha256:` digest. |
+| `compose_files` | For deployments that use Compose Manager, match each active file by its SHA-256 digest and path. |
 
-On [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), you can see `boot: verified` alongside `mrKms: unavailable`. The SNP report authenticates the launch measurement and omits the KMS measurement. Intel TDX reports cover both.
+### Intel TDX
 
-## Choose a catalog
+For the Gateway and Intel models, replay the [event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) to authenticate the OS image hash and the `mr-kms` event. Match the quote’s MRTD and RTMR0–2 to the shape’s `mrtd`, `rtmr0`, `rtmr1`, and `rtmr2`. Check that the key management service (KMS) measurement appears in `keys.accepted_mr_kms`.
 
-By default, the SDK downloads the latest production catalog and verifies its Sigstore signature. The client caches the catalog for one hour and repeats the comparison before each inference request.
+### AMD SEV-SNP
 
-- **Use a mirror.** Pass the full URL of `golden-measurements.json`. The SDK fetches the signature bundle from the same URL with `.sigstore.json` appended to the path and verifies the same signing identity.
-- **Pin a release.** Create a `GoldenCatalog` from the original JSON and signature bundle. For Compose Manager, use the repository, commit, and path in each required `compose_files` entry to fetch the file and pass its original bytes to the SDK. The client fetches attestations online and uses your catalog until you replace it.
+For AMD models, use `vm_config.os_image_hash` to find the candidate OS image. Match the signed launch measurement to the shape’s `measurement` and check the application ID and Compose hash bound to `HOST_DATA`. The [SNP configuration](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) specifies KMS as the key provider. The KMS measurement is unavailable on SNP.
 
-See the [SDK configuration examples](https://github.com/nearai/inference-sdk/blob/63cd4c408b8dc5295c09ea79880a44dbf2b1e198/GOLDEN_MEASUREMENTS.md#choose-a-catalog-source) for custom URLs, signing identities, and local files.
+### Check Compose Manager deployments
+
+Compose Manager can start additional services after boot. Verify its TDX quote and action log, then match the authenticated instance ID to the one in the model’s TDX evidence. Check each `compose_manager_started` image against `images`.
+
+1. For each file, find the most recent `compose_up` or `compose_down` action. Keep files whose last action was `compose_up`.
+2. Look up `compose_files[file_sha256]` and match its `path` to the action’s `file`.
+3. Fetch the file using the catalog entry’s `repo`, `commit`, and `path`. Hash the original bytes and compare the result with `file_sha256`.
+4. Check the file’s image names and digests against `images`.
+
+A deployment matches when every required lookup succeeds and each entry is valid. The [catalog reference](https://github.com/nearai/golden-measurements/blob/main/docs/reading.md) includes field mappings, image name normalization, and a worked example.

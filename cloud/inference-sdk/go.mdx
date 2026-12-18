@@ -333,7 +333,53 @@ Response records expire 60 minutes after the full response is read, by default. 
 
 For streaming, read the body to EOF and close it before verifying. Chat and Responses streams can finish at normal EOF without `[DONE]` once the SDK has a valid response ID. Messages streams require `message_stop`.
 
-To check a deployment without sending a prompt, call `client.Verify(ctx, model)`. For custom policies and cache settings, see the [Go verification guide](https://github.com/nearai/inference-sdk/blob/main/go/docs/verification-guide.md).
+For custom policies and cache settings, see the [Go verification guide](https://github.com/nearai/inference-sdk/blob/main/go/docs/verification-guide.md).
+
+### Golden Measurements
+
+Set `GoldenMeasurements` to `&nearai.GoldenMeasurementsOptions{}` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `Verify` to inspect a public model without an API key or a prompt.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	nearai "github.com/nearai/inference-sdk/go"
+)
+
+func main() {
+	client, err := nearai.NewInferenceClient(nearai.InferenceOptions{
+		GoldenMeasurements: &nearai.GoldenMeasurementsOptions{},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	result, err := client.Verify(context.Background(), "z-ai/glm-5.3-flash")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%+v\n", result.GoldenMeasurements)
+}
+```
+
+`Digest` identifies the catalog. Each entry in `Models` describes a verified deployment. An empty slice means only the Gateway was checked.
+
+To use a [different catalog](/cloud/inference-sdk#golden-measurements), use `&nearai.GoldenMeasurementsOptions{URL: url}` or construct the options from local files.
+
+```go
+catalog, err := nearai.NewGoldenCatalog(document, bundle, files)
+if err != nil {
+	log.Fatal(err)
+}
+options := &nearai.GoldenMeasurementsOptions{Catalog: catalog}
+```
+
+Pass the original JSON and signature bundle as `[]byte` and the Compose files as a `[][]byte`. Set `GoldenMeasurements: options` on the client.
 
 ## OHTTP
 

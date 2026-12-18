@@ -172,7 +172,39 @@ For a model-signed receipt (`provider_tee`), `verified.attestations` contains ev
 
 Response records expire 60 minutes after the full response is read, by default. Verify each response before its record expires.
 
-To check a deployment without sending a prompt, call `client.verify(model).await?`. For custom policies and cache settings, see the [Rust verification guide](https://github.com/nearai/inference-sdk/blob/main/rs/docs/verification-guide.md).
+For custom policies and cache settings, see the [Rust verification guide](https://github.com/nearai/inference-sdk/blob/main/rs/docs/verification-guide.md).
+
+### Golden Measurements
+
+Set `golden_measurements` to `Some(GoldenMeasurementsOptions::default())` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `verify` to inspect a public model without an API key or a prompt.
+
+```rust
+use nearai_inference_sdk::{GoldenMeasurementsOptions, InferenceClient, InferenceClientOptions};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = InferenceClient::with_options(InferenceClientOptions {
+        golden_measurements: Some(GoldenMeasurementsOptions::default()),
+        ..Default::default()
+    })?;
+    let result = client.verify("z-ai/glm-5.3-flash").await?;
+    println!("{:?}", result.golden_measurements);
+    Ok(())
+}
+```
+
+`digest` identifies the catalog. Each entry in `models` describes a verified deployment. An empty vector means only the Gateway was checked.
+
+To use a [different catalog](/cloud/inference-sdk#golden-measurements), replace `GoldenMeasurementsOptions::default()` with `GoldenMeasurementsOptions::from_url(url, std::time::Duration::from_secs(3600))` or construct the options from local files.
+
+```rust
+use nearai_inference_sdk::GoldenCatalog;
+
+let catalog = GoldenCatalog::from_signed(&document, &bundle, files)?;
+let options = GoldenMeasurementsOptions::from_catalog(catalog);
+```
+
+Pass the original JSON as bytes, the signature bundle as a UTF-8 string, and the Compose files as a `Vec<Vec<u8>>`. Set `golden_measurements: Some(options)` on the client.
 
 ### Streaming and HTTP transport
 

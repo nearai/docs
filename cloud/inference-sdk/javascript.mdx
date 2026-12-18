@@ -168,6 +168,30 @@ console.log(`Verified ${receipt.signatureKind} response.`);
   `verifyResponse()` is explicit. For a streaming completion, consume the entire stream first, then call it with the completion ID so the SDK can verify the exact response bytes.
 </Note>
 
+### Golden Measurements
+
+Set `goldenMeasurements: true` to check deployments against [NEAR AI’s signed catalog](/cloud/verification/golden-measurements) before each inference request. Call `verify` to inspect a public model without an API key or a prompt.
+
+```javascript
+import { InferenceClient } from '@nearai/inference-sdk/node';
+
+const client = new InferenceClient({ goldenMeasurements: true });
+const result = await client.verify('z-ai/glm-5.3-flash');
+console.log(result.goldenMeasurements);
+```
+
+`digest` identifies the catalog. Each entry in `models` describes a verified deployment. An empty array means only the Gateway was checked.
+
+To use a [different catalog](/cloud/inference-sdk#golden-measurements), set `goldenMeasurements: url` or pass a local catalog as `goldenMeasurements: catalog`. In a browser, use a CORS-enabled URL or local files.
+
+```javascript
+import { GoldenCatalog } from '@nearai/inference-sdk/node';
+
+const catalog = await GoldenCatalog.fromSigned(documentBytes, bundleText, composeFiles);
+```
+
+Pass the original JSON as a `Uint8Array`, the signature bundle as a string, and the Compose files as a `Uint8Array[]`.
+
 ### Set a TCB policy
 
 By default, the SDK accepts the Intel TCB statuses `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised`. To require `UpToDate`, apply a policy to both the Gateway and model evidence:
