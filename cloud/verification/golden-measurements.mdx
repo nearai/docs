@@ -3,9 +3,9 @@ title: "Golden Measurements"
 description: "Check whether NEAR AI has approved the software in a Gateway or model attestation."
 ---
 
-[Attestation](/cloud/verification) tells you what a service measured at startup. [Golden Measurements](https://github.com/nearai/golden-measurements) lists the values NEAR AI approves for production. For example, you can take a container image from the attested configuration and look up its name and digest in this signed catalog.
+[Attestation](/cloud/verification) tells you what a service measured at startup. [Golden Measurements](https://github.com/nearai/golden-measurements) lists the values NEAR AI approves for production. To check a container image, read its name and digest from the attested configuration and look up that pair in the signed catalog.
 
-You can [enable this check in the Inference SDK](/cloud/inference-sdk#golden-measurements) or use the release files directly.
+[Enable Golden Measurements in the Inference SDK](/cloud/inference-sdk#golden-measurements) or follow the steps below to verify a deployment directly.
 
 ## Verify a release
 
@@ -24,11 +24,11 @@ In the verified JSON, check that `schema_version` is `1`, `environment` is `prod
 
 ## Check when an entry is valid
 
-The catalog keeps earlier approvals so that several versions can run during a rollout. An entry becomes valid at `valid_from` and stops being valid at `revoked_at`, if set. Use the current UTC time for both comparisons.
+For each new entry, the publisher sets `valid_from` to four hours after `published_at`. Adding a new image digest leaves earlier approvals in place.
 
-New entries have a four-hour notice period. For example, [prod-2026-12-17](https://github.com/nearai/golden-measurements/releases/tag/prod-2026-12-17) added `nearaidev/sglang@sha256:108786883c74…` at 22:08:49 UTC. Its `valid_from` was 02:08:49 UTC the next day. Earlier digests remained valid alongside it.
+Use the current UTC time to check each entry. Accept it starting at `valid_from`. If the entry has a `revoked_at` timestamp, reject it from that instant onward.
 
-Revocations appear in subsequent releases. Refresh the catalog to pick them up.
+Refresh the catalog to include revocations published since your last download.
 
 ## Match an attestation
 
@@ -36,8 +36,8 @@ First verify the [Gateway report](/cloud/verification/cloud-api/gateway-attestat
 
 | Catalog field | What to match |
 | --- | --- |
-| `keys.app_ids` | Match the application ID to `cloud_api` for the Gateway or `inference` for a model. |
-| `os_images` | Look up the OS image hash and check that the entry’s `kind` matches the same role. |
+| `keys.app_ids` | Compare the application ID with `keys.app_ids.cloud_api` for the Gateway or `keys.app_ids.inference` for a model. |
+| `os_images` | Look up the OS image hash. The entry’s `kind` must be `cloud_api` for the Gateway or `inference` for a model. |
 | `os_images[hash].shapes` | Match the VM configuration and boot measurements to a single shape. If the shape has its own `valid_from`, check it too. |
 | `images` | For each image in the measured boot Compose configuration, look up its normalized name and full `sha256:` digest. |
 | `compose_files` | For deployments that use Compose Manager, match each active file by its SHA-256 digest and path. |
@@ -48,13 +48,13 @@ For the Gateway and Intel models, replay the [event log](/cloud/verification/ref
 
 ### AMD SEV-SNP
 
-For AMD models, use `vm_config.os_image_hash` to find the candidate OS image. Match the signed launch measurement to the shape’s `measurement` and check the application ID and Compose hash bound to `HOST_DATA`. The [SNP configuration](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) specifies KMS as the key provider. The KMS measurement is unavailable on SNP.
+For AMD models, use `vm_config.os_image_hash` to find the candidate OS image. Match the signed launch measurement to the shape’s `measurement` and check the application ID and Compose hash bound to `HOST_DATA`. The [SNP configuration](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) specifies KMS as the key provider. SNP reports omit the KMS measurement.
 
 ### Check Compose Manager deployments
 
-Compose Manager can start additional services after boot. Verify its TDX quote and action log, then match the authenticated instance ID to the one in the model’s TDX evidence. Check each `compose_manager_started` image against `images`.
+For deployments that use Compose Manager, verify its TDX quote and action log. Match the authenticated instance ID to the one in the model’s TDX evidence. Check each `compose_manager_started` image against `images`.
 
-1. For each file, find the most recent `compose_up` or `compose_down` action. Keep files whose last action was `compose_up`.
+1. For each file, consider only `compose_up` and `compose_down` actions. Keep the file if the latest of these actions is `compose_up`.
 2. Look up `compose_files[file_sha256]` and match its `path` to the action’s `file`.
 3. Fetch the file using the catalog entry’s `repo`, `commit`, and `path`. Hash the original bytes and compare the result with `file_sha256`.
 4. Check the file’s image names and digests against `images`.

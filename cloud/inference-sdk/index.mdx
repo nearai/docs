@@ -66,7 +66,7 @@ Starting in SDK `0.5.0`, you can opt in to [ephemeral model keys](/cloud/guides/
 
 Follow [Verify with the SDK](/cloud/verification/verify-with-sdk) for a complete request-to-verification walkthrough and an explanation of its results.
 
-The SDK verifies Gateway attestation before sending a request and model attestation where supported.
+The SDK verifies the Gateway before sending a request. For [NEAR AI Confidential TEE models](/cloud/models), it also verifies the model reports.
 
 After receiving the answer, call `verifyResponse()` or your language's equivalent before using the output. For streaming, consume the entire stream first.
 
@@ -90,9 +90,9 @@ Responses and Messages use Gateway signatures. See [Verification](/cloud/verific
 
 ### Golden Measurements
 
-Enable [Golden Measurements](/cloud/verification/golden-measurements) to compare the Gateway and supported model deployments with NEAR AI’s signed catalog before sending each prompt. If verification fails, the client stops the request.
+Enable [Golden Measurements](/cloud/verification/golden-measurements) to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. If a check fails, the client stops the request before sending the prompt.
 
-The client caches the latest production catalog for one hour by default. You can also choose a different source.
+By default, the client downloads the latest production catalog and caches it for one hour.
 
 - **Custom URL** — Pass the full URL of the catalog JSON. The SDK appends `.sigstore.json` to the path to fetch the signature bundle. Changing the download URL keeps the same trusted signer.
 - **Local files** — Build a `GoldenCatalog` from the JSON and signature bundle of one release. For Compose Manager, include the [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments). The client fetches attestations online and uses this catalog until you replace it.
