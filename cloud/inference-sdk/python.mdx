@@ -185,7 +185,7 @@ from nearai_inference_sdk import InferenceClient, create_default_golden_measurem
 
 verifier = create_default_golden_measurements_verifier()
 async with InferenceClient(golden_measurements=verifier) as client:
-    result = await client.verify(model)
+    result = await client.verify("deepseek-ai/DeepSeek-V4.1-Flash-1017")
     print(result.golden_measurements)
 ```
 

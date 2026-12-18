@@ -352,7 +352,7 @@ if err != nil {
 }
 defer client.Close()
 
-result, err := client.Verify(ctx, model)
+result, err := client.Verify(ctx, "deepseek-ai/DeepSeek-V4.1-Flash-1017")
 if err != nil {
 	return err
 }

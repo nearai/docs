@@ -177,7 +177,7 @@ import { createDefaultGoldenMeasurementsVerifier, InferenceClient } from '@neara
 
 const verifier = createDefaultGoldenMeasurementsVerifier();
 const client = new InferenceClient({ goldenMeasurements: verifier });
-const result = await client.verify(model);
+const result = await client.verify('deepseek-ai/DeepSeek-V4.1-Flash-1017');
 console.log(result.goldenMeasurements);
 ```
 
