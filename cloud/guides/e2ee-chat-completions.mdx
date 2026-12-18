@@ -185,8 +185,8 @@ decryption. The selected signer signs the receipt, and each execution derives
 a separate symmetric key to encrypt its reply.
 
 Use Inference SDK `0.5.0` or later (Go module `v0.5.0` or later) for ephemeral
-model keys. This option applies to Chat Completions through the Gateway on
-compatible NEAR models. Enabling E2EE v4 alone keeps the default key mode.
+Ed25519 or ECDSA keys on compatible NEAR models. The Gateway supports this
+option only for Chat Completions. Enabling E2EE v4 alone keeps the default key mode.
 To combine ephemeral model keys with [OHTTP](/cloud/inference-sdk#ohttp),
 choose Ed25519. OHTTP authenticates the Gateway separately from the model.
 
@@ -261,8 +261,8 @@ To implement the protocol directly, see the [ephemeral model key wire contract](
 
 <Note>
   These profiles are **unreleased**. Enabling E2EE or selecting ephemeral
-  keys alone keeps the classical signing algorithm. The JavaScript walkthrough
-  below uses classical keys.
+  keys alone keeps the classical signing algorithm. The [step-by-step guide](#step-by-step-guide)
+  uses classical keys.
 </Note>
 
 For a compatible model, select one profile for the entire request. Both use
@@ -756,7 +756,22 @@ For streaming SSE responses (`stream: true`), each `encrypted_event` uses `frame
 
 Because v4 encrypts the full inner JSON request body, tool definitions (`tools`), `tool_choice`, tool call names and arguments, `response_format`, system prompts, `logprobs`, and sampling parameters are protected automatically without per-field labels or `X-Encrypt-All-Fields`.
 
-- **Gateway endpoints**: `POST /v1/chat/completions` (JSON and SSE streaming), `POST /v1/embeddings`, `POST /v1/rerank` (results sorted descending by `relevance_score`, with `top_n` and `return_documents: false` applied inside the TEE before encryption), `POST /v1/score`, and `POST /v1/images/generations` (requires `response_format: "b64_json"`; image count is reported in plaintext `usage.images` while image bytes stay inside `encrypted_response`). Use `prepareE2eeV4Request` (JS), `prepare_e2ee_v4_request` (Python/Rust), or `PrepareE2EEV4Request` (Go) for non-chat endpoints. Gateway-stored `provider_tee` receipts (`GET /v1/signature/{id}`) are available for `/v1/chat/completions` and `/v1/images/generations`; `/v1/embeddings`, `/v1/rerank`, and `/v1/score` support v4 encryption but do not store gateway-retrievable receipts.
+The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signature/{id}` to retrieve a `provider_tee` receipt where available.
+
+| Gateway endpoint | Ed25519 or ECDSA receipt | [ML-DSA-65 or ML-DSA-87](#post-quantum-profiles) receipt (unreleased) |
+| --- | --- | --- |
+| `POST /v1/chat/completions` (JSON or SSE) | Yes | Yes |
+| `POST /v1/embeddings` | No | Yes |
+| `POST /v1/rerank` | No | Yes |
+| `POST /v1/score` | No | Yes |
+| `POST /v1/images/generations` | Yes | Yes |
+
+For **Ed25519 or ECDSA**, ephemeral model keys are optional for Chat Completions only. For the other four endpoints, use `prepareE2eeV4Request` (JavaScript), `prepare_e2ee_v4_request` (Python or Rust), or `PrepareE2EEV4Request` (Go).
+
+For **ML-DSA (unreleased)**, the SDK selects an ephemeral model key on all five endpoints. For non-chat requests, send the exact model name and omit `stream`. Use `client.fetch` (JavaScript), `client.send` (Python or Rust), or `client.HTTPClient()` (Go). Read the full response, then pass the decrypted response’s `id` to the same verification method you use for chat. A missing receipt leaves the result unverified.
+
+- **Rerank** sorts results by descending `relevance_score` and applies `top_n` and `return_documents: false` inside the TEE before encryption.
+- **Image Generations** requires `response_format: "b64_json"`. The image count appears in plaintext `usage.images` while image bytes stay inside `encrypted_response`.
 - **Direct proxy only**: `POST /v1/completions` (JSON and SSE streaming); the gateway rejects E2EE headers on `/v1/completions`.
 - **Server-side web search**: `web_context_search` is supported under E2EE v4 on streaming chat requests (`stream: true` with absent `n` or exact integer `n: 1`) because the full `tools` array is authenticated inside `encrypted_request`. Derived search queries generated inside the model TEE are sent to the configured external search provider. `web_context_search` remains disabled under legacy field-level E2EE (v1-v3).
 - **Unsupported under v4**: Multipart uploads (`/v1/images/edits`, `/v1/audio/transcriptions`), `/v1/responses`, and auto-redaction (`X-Auto-Redact` header or inner `auto_redact: true`) return `400 Bad Request`. Model aliases return `400 Bad Request` on `/v1/chat/completions` and `404 Not Found` on exact-name endpoints (`/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations`). Both the Gateway and the model endpoint must support E2EE protocol v4.
