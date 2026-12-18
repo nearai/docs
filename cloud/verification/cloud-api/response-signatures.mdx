@@ -13,11 +13,13 @@ Signatures can come from a model-serving TEE or the Gateway itself. Before sendi
 
 Build the request body once and retain the exact bytes sent by the client. Retain the raw response bytes before parsing JSON or Server-Sent Events.
 
-For a model-signed Chat completion, send the canonical model ID with `x-no-aliasing: true` and route the request with `X-Model-Pub-Key` set to the verified model public key you selected. Keep the signing identity from that report with the original request.
+For a model-signed Chat completion, send the canonical model ID with `x-no-aliasing: true`. Keep the signing identity from the selected attestation report with the original request.
 
-For E2EE v4 ML-DSA **model receipts**, use [the model verification steps](/cloud/guides/e2ee-chat-completions#post-quantum-profiles). Hash the exact encrypted request and response bodies with SHA-512, including stream framing.
+For [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), require a `provider_tee` receipt from that specific signer. Reject a Gateway receipt or a signature from another candidate, even if that candidate also passed verification.
 
-For classical signatures and plaintext ML-DSA Gateway receipts, use SHA-256.
+For **E2EE v4 ML-DSA model receipts**, set `X-Model-Pub-Key` to the routing identifier derived from both verified public keys and the model. Hash the exact encrypted request and response bodies with **SHA-512**, including stream framing. Follow the [model verification steps](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
+
+For **classical signatures and plaintext ML-DSA Gateway receipts**, use **SHA-256**. For classical model signing, set `X-Model-Pub-Key` to the verified model public key.
 
 ```text
 request_hash  = SHA-256(exact request-body bytes)

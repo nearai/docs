@@ -23,6 +23,28 @@ The JavaScript result `deploymentProvenance: "verified"` means a caller-supplied
 
 Configure reusable deployment checks through the SDK's Gateway or model deployment verifier. A model `deploymentPolicy` callback can also apply rules using the requested model name. With a model deployment policy or field-level E2EE enabled, the client requires model evidence before sending Chat. See the [JavaScript verification guide](https://github.com/nearai/inference-sdk/blob/main/js/docs/verification-guide.md) and the other [language guides](/cloud/inference-sdk).
 
+## Require an approved SNP launch measurement
+
+Obtain approved AMD SEV-SNP launch measurements from a trusted build or release. Pass them as a `Set` of lowercase hexadecimal strings. In the default key mode, this policy blocks the prompt if any model report uses Intel TDX or lacks an approved SNP measurement.
+
+```javascript
+import { InferenceClient } from '@nearai/inference-sdk/node';
+
+function createSnpClient(apiKey, approvedMeasurements) {
+  return new InferenceClient({
+    apiKey,
+    deploymentPolicy({ deployment }) {
+      const measurement = deployment.runtimeMeasurements.snpLaunchMeasurement;
+      if (!measurement || !approvedMeasurements.has(measurement)) {
+        throw new Error('An approved AMD SEV-SNP launch measurement is required.');
+      }
+    },
+  });
+}
+```
+
+Use `snp_launch_measurement` in Python and Rust or `SNPLaunchMeasurement` in Go.
+
 ## Define acceptance before verification
 
 At minimum, specify:

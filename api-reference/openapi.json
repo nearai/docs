@@ -265,6 +265,18 @@
             }
           },
           {
+            "name": "key_mode",
+            "in": "query",
+            "description": "Request a process-scoped model key (NEAR Ed25519 or ECDSA).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "include_tls_fingerprint",
             "in": "query",
             "description": "Include the TLS certificate SPKI fingerprint in the report-data binding.\nDefaults to false; when true, report_data[..32] = SHA256(signing_address || tls_cert_fingerprint).",

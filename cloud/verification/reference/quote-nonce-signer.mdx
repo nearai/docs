@@ -3,7 +3,7 @@ title: "Quote, Nonce, and Signer Bindings"
 description: "Shared rules for reading verified quotes, checking freshness, and matching signing identities."
 ---
 
-Every NEAR verification flow starts with a client-generated nonce and a verified quote. HTTP fields are inputs to compare with the quote. They are not a replacement for quote verification.
+These checks apply to Intel TDX quotes. For `dstack_attestation`, use the [SDK verification flow](/cloud/verification/verify-with-sdk).
 
 ## Use a client-generated nonce
 
@@ -20,7 +20,7 @@ Send this value with the attestation request. Reject a report unless the verifie
 | Request path | Quote location |
 | --- | --- |
 | NEAR AI Cloud gateway | `gateway_attestation.intel_quote` |
-| NEAR AI Cloud gateway model evidence (`provider=near`) | Each candidate report in `model_attestations[]` |
+| NEAR AI Cloud gateway model evidence (`provider=near`) | `intel_quote` in each standalone TDX candidate in `model_attestations[]` |
 
 ## Verify the signer binding
 
@@ -112,7 +112,7 @@ NRAS returns a JSON array whose first entry is `["JWT", "<token>"]`. The SDK ver
 
 ## Check a report in code
 
-These helpers run the quote, debug-mode, nonce, signer, configuration, and RTMR3 checks described above on one NEAR report. They read report data and measurements from the verified quote. Run them on `gateway_attestation` or on every `model_attestations[]` candidate. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
+Use these helpers for `gateway_attestation` and standalone Intel TDX model reports. If a model report contains `dstack_attestation`, even an empty value, stop and use the SDK. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
 
 <Tabs>
 <Tab title="Python">
@@ -170,7 +170,15 @@ async def check_near_report(report, nonce_hex, accepted_tcb_statuses, peer_spki_
         bound_identity = hashlib.sha256(identity + bytes.fromhex(fingerprint)).digest()
     else:
         bound_identity = identity.ljust(32, b"\0")
-    if bytes.fromhex(quote["report_data"]) != bound_identity + bytes.fromhex(nonce_hex):
+    signed_data = bytes.fromhex(quote["report_data"])
+    if "report_data" in report:
+        report_data = report["report_data"]
+        if (
+            not isinstance(report_data, str)
+            or report_data.lower().removeprefix("0x") != signed_data.hex()
+        ):
+            raise ValueError("report_data does not match the verified quote")
+    if signed_data != bound_identity + bytes.fromhex(nonce_hex):
         raise ValueError("report data does not bind the signer and nonce")
     if report["request_nonce"].lower() != nonce_hex.lower():
         raise ValueError("echoed nonce does not match")
@@ -217,6 +225,8 @@ async def main():
     if not candidates:
         raise ValueError("no NEAR model evidence returned")
     for candidate in candidates:
+        if "dstack_attestation" in candidate:
+            raise ValueError("Use the Inference SDK to verify dstack_attestation")
         print("model:", await check_near_report(candidate, nonce, ACCEPTED_TCB_STATUSES))
 
 
@@ -275,7 +285,17 @@ export async function checkNearReport(report, nonceHex, acceptedTcbStatuses, pee
   const boundIdentity = fingerprint
     ? hash('sha256', identity, hexBytes(fingerprint))
     : Buffer.concat([identity, Buffer.alloc(32 - identity.length)]);
-  if (!Buffer.from(quote.reportData).equals(Buffer.concat([boundIdentity, hexBytes(nonceHex)]))) {
+  const signedData = Buffer.from(quote.reportData);
+  if (Object.hasOwn(report, 'report_data')) {
+    const reportData = report.report_data;
+    if (
+      typeof reportData !== 'string' ||
+      reportData.toLowerCase().replace(/^0x/, '') !== signedData.toString('hex')
+    ) {
+      throw new Error('report_data does not match the verified quote');
+    }
+  }
+  if (!signedData.equals(Buffer.concat([boundIdentity, hexBytes(nonceHex)]))) {
     throw new Error('report data does not bind the signer and nonce');
   }
   if (report.request_nonce.toLowerCase() !== nonceHex.toLowerCase()) {
@@ -321,6 +341,9 @@ console.log('gateway:', await checkNearReport(body.gateway_attestation, nonce, A
 const candidates = body.model_attestations ?? [];
 if (candidates.length === 0) throw new Error('No NEAR model evidence returned');
 for (const candidate of candidates) {
+  if (Object.hasOwn(candidate, 'dstack_attestation')) {
+    throw new Error('Use the Inference SDK to verify dstack_attestation');
+  }
   console.log('model:', await checkNearReport(candidate, nonce, ACCEPTED_TCB_STATUSES));
 }
 ```
