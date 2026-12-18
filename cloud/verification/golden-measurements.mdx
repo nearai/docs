@@ -48,7 +48,9 @@ For the Gateway and Intel models, replay the [event log](/cloud/verification/ref
 
 ### AMD SEV-SNP
 
-For AMD models, use `vm_config.os_image_hash` to find the candidate OS image. Match the signed launch measurement to the shape’s `measurement` and check the application ID and Compose hash bound to `HOST_DATA`. The [SNP configuration](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) specifies KMS as the key provider. SNP reports omit the KMS measurement.
+Use `vm_config.os_image_hash` to find the candidate OS image. Match the signed launch measurement to the shape’s `measurement`. If the shape specifies `vcpu_type` or `guest_features`, parse the JSON string in `vm_config.sev_snp_measurement` and compare the corresponding fields.
+
+Check the application ID and Compose hash bound to `HOST_DATA`. The [SNP configuration](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) specifies KMS as the key provider. SNP reports omit the KMS measurement.
 
 ### Check Compose Manager deployments
 
