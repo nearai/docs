@@ -47,10 +47,19 @@ Use the same explicit `signing_algo` for the attestation request and the signatu
 
 This feature is unreleased. Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use this flow when your policy accepts the Gateway as the signer. For encrypted inference, follow the [model receipt flow](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
 
-1. Call `GET /v1/attestation/report` with the selected `signing_algo` and a fresh `nonce` of 32 random bytes in lowercase hex. Omit `model` for a Gateway-only quote. For TLS binding, set `include_tls_fingerprint=true` and obtain the peer’s SHA-256 SPKI digest from the verified connection.
-2. Use the SDK's Gateway attestation verifier with the original challenge, selected algorithm, `gateway_attestation`, optional verified peer digest and your workload policy. Retain the resulting key. The JSON `report_data` field alone cannot establish trust.
-3. Set `X-Signing-Algo` to the selected algorithm. On supported plaintext requests this selects one Gateway receipt, even when the model could sign the response. The Gateway signs the exact request and response bodies, including stream framing.
-4. After the response ends, fetch the signature by the ID below with the same `signing_algo`. Require `signature_kind=gateway` and verify the ID and body bytes with the retained Gateway key.
+### Using an SDK
+
+Configure `InferenceClient` with the selected signing algorithm and E2EE disabled.
+The Gateway can read the request and response. The client verifies the Gateway
+before sending the request. Read the full response or finish the stream, then
+verify the result on the same client using the ID below.
+
+| SDK | Verify the completed response |
+| --- | --- |
+| JavaScript (browser and Node.js) | `await client.verifyResponse(id)` |
+| Python | `await client.verify_response(id)` |
+| Rust | `client.verify_response(id).await?` |
+| Go | `client.VerifyResponse(ctx, id)` |
 
 | Plaintext request | ID for `GET /v1/signature/{id}` |
 | --- | --- |
@@ -66,12 +75,21 @@ For E2EE v4, the Gateway supports model TEE signatures on Chat Completions, Embe
 
 Unsupported routes and incomplete encryption parameters return HTTP 400. If PQ signing is disabled or unavailable, the Gateway can return HTTP 503 before the route validates the encryption parameters. Omitting the signing header on a plaintext request preserves the route's existing behavior.
 
-| SDK | Verify Gateway attestation | Verify receipt on the returned key |
-| --- | --- | --- |
-| JavaScript (browser and Node.js) | `verifyPQGatewayAttestation` | `verifyReceipt` |
-| Python | `verify_pq_gateway_attestation` | `verify_receipt` |
-| Rust | `Profile::verify_gateway_attestation` | `verify_receipt` |
-| Go | `VerifyPQGatewayAttestation` | `VerifyReceipt` |
+### Verifying a receipt separately
+
+1. Call `GET /v1/attestation/report` with the selected `signing_algo` and a fresh `nonce` of 32 random bytes in lowercase hex. Omit `model` for a Gateway-only quote. For TLS binding, set `include_tls_fingerprint=true` and obtain the peer’s SHA-256 SPKI digest from the verified connection.
+2. Verify the Gateway attestation against your original challenge, optional peer digest and workload policy. Check that the verified signing algorithm matches the one you requested. Retain the verified attestation. The JSON `report_data` field alone cannot establish trust.
+3. Set `X-Signing-Algo` to the selected algorithm. On supported plaintext requests this selects one Gateway receipt, even when the model could sign the response. The Gateway signs the exact request and response bodies, including stream framing.
+4. After the response ends, fetch the signature by the ID below with the same `signing_algo`. Require `signature_kind=gateway` and verify the ID and body bytes with the verified Gateway attestation.
+
+The standalone functions also verify classical signatures. For ML-DSA, supply the original response ID independently of the signed text.
+
+| SDK | Verify Gateway attestation | Verify response | How to pass the ID |
+| --- | --- | --- | --- |
+| JavaScript | `verifyGatewayAttestation` | `verifyGatewayResponse` | Set `responseId` in the options object. |
+| Python | `verify_gateway_attestation` | `verify_gateway_response` | Pass `response_id=id`. |
+| Rust | `verify_gateway_attestation` | `verify_gateway_response` | Pass `(&signature, id.as_str())` as the third argument. |
+| Go | `VerifyGatewayAttestation` | `VerifyGatewayResponse` | Pass `id` as the fifth argument. |
 
 The Gateway returns the ML-DSA verification key as hex in `signing_public_key`. Its `signing_address` is the lowercase hex SHA-512 digest of the raw key. The quote binds the full public key. The TLS part is one zero byte when omitted, or one byte of value 1 followed by the raw 32-byte peer digest.
 
