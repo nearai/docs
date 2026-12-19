@@ -172,7 +172,38 @@ For a model-signed receipt (`provider_tee`), `verified.attestations` contains ev
 
 Response records expire 60 minutes after the full response is read, by default. Verify each response before its record expires.
 
-To check a deployment without sending a prompt, call `client.verify(model).await?`. For custom policies and cache settings, see the [Rust verification guide](https://github.com/nearai/inference-sdk/blob/main/rs/docs/verification-guide.md).
+For custom policies and cache settings, see the [Rust verification guide](https://github.com/nearai/inference-sdk/blob/main/rs/docs/verification-guide.md).
+
+### Golden Measurements
+
+Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
+
+```rust
+use std::sync::Arc;
+use nearai_inference_sdk::{DefaultGoldenMeasurementsVerifier, InferenceClient, InferenceClientOptions};
+
+let verifier = Arc::new(DefaultGoldenMeasurementsVerifier::default());
+let client = InferenceClient::with_options(InferenceClientOptions {
+    golden_measurements: Some(verifier.clone()),
+    ..Default::default()
+})?;
+let result = client.verify("deepseek-ai/DeepSeek-V4.1-Flash-1017").await?;
+println!("{:?}", result.golden_measurements);
+```
+
+To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), construct the verifier with `DefaultGoldenMeasurementsVerifier::from_url(url, catalog_ttl)?`.
+
+If you already verified the Gateway and model reports, call `verify_golden_measurements(&gateway, &models, None).await?`. For offline checks, use the original catalog JSON bytes (`&[u8]`), signature bundle text (`&str`), and required Compose file bytes (`Vec<Vec<u8>>`).
+
+```rust
+use nearai_inference_sdk::{verify_golden_measurements, GoldenMeasurementsCatalog};
+
+let catalog = GoldenMeasurementsCatalog::from_signed(&catalog_json, &signature_bundle, compose_files)?;
+let summary = verify_golden_measurements(&gateway, &models, Some(&catalog)).await?;
+println!("{summary:?}");
+```
+
+Pass `Some(verifier.as_ref())` to reuse the client’s verifier or supply your own.
 
 ### Streaming and HTTP transport
 

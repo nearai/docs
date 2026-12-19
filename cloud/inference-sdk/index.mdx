@@ -66,7 +66,9 @@ Starting in SDK `0.5.0`, you can opt in to [ephemeral model keys](/cloud/guides/
 
 Follow [Verify with the SDK](/cloud/verification/verify-with-sdk) for a complete request-to-verification walkthrough and an explanation of its results.
 
-The SDK verifies Gateway attestation before sending a request and model attestation where supported. After receiving the answer, call `verifyResponse()` or your language's equivalent before using the output. For streaming, consume the entire stream first.
+The SDK verifies the Gateway before sending a request. For [NEAR AI Confidential TEE models](/cloud/models), it also verifies the model reports.
+
+After receiving the answer, call `verifyResponse()` or your language's equivalent before using the output. For streaming, consume the entire stream first.
 
 | API | ID to verify |
 | --- | --- |
@@ -85,6 +87,28 @@ Check the returned signature kind:
 - `gateway`: the verified Gateway signed those bytes.
 
 Responses and Messages use Gateway signatures. See [Verification](/cloud/verification) for custom policies and evidence requirements.
+
+### Golden Measurements
+
+Pass a [Golden Measurements](/cloud/verification/golden-measurements) verifier to the client to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. A mismatch stops the request before the client sends your prompt. If the catalog uses a schema version the SDK does not support, it returns `unsupported_schema_version`.
+
+The result includes the catalog digest, a Gateway report, and a list of model reports. **An empty model list means only the Gateway was checked.**
+
+Each report shows the results of the [deployment checks](/cloud/verification/golden-measurements).
+
+| Check | Intel TDX | AMD SEV-SNP |
+| --- | --- | --- |
+| VM and containers configured at startup | `verified` | `verified` |
+| Key management service (KMS) measurement | `verified` | `unavailable` |
+| Compose Manager | `verified` when present | The SDK rejects reports with Compose Manager evidence. |
+
+The default verifier checks measurements on each request, even when the client reuses an attestation. It caches the production catalog for one hour and reuses Compose files by digest.
+
+To use a mirror, pass the full catalog URL to the verifier. The SDK appends `.sigstore.json` to the URL path and checks the same trusted signer.
+
+If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. For offline checks, build a `GoldenMeasurementsCatalog` from one release’s JSON, signature bundle, and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments). Use the original JSON bytes because reserializing the catalog can invalidate the signature.
+
+See the examples for [JavaScript](/cloud/inference-sdk/javascript#golden-measurements), [Python](/cloud/inference-sdk/python#golden-measurements), [Rust](/cloud/inference-sdk/rust#golden-measurements), and [Go](/cloud/inference-sdk/go#golden-measurements).
 
 ### AMD SEV-SNP model verification
 
