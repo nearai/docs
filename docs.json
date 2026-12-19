@@ -119,7 +119,6 @@
             "pages": [
               "cloud/guides/openai-compatibility",
               "cloud/guides/stateless-responses",
-              "cloud/guides/usage-reporting",
               {
                 "group": "Integrations",
                 "root": "cloud/guides/integrations/index",
@@ -341,10 +340,10 @@
           {
             "group": "Usage",
             "pages": [
-              "GET /v1/organizations/{org_id}/service-usage/history",
               "GET /v1/organizations/{org_id}/usage/balance",
               "GET /v1/organizations/{org_id}/usage/by-model",
               "GET /v1/organizations/{org_id}/usage/history",
+              "GET /v1/organizations/{org_id}/usage/hourly",
               "GET /v1/organizations/{org_id}/usage/metrics",
               "GET /v1/organizations/{org_id}/usage/timeseries",
               "GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history"
@@ -354,14 +353,6 @@
             "group": "Billing",
             "pages": [
               "POST /v1/billing/costs"
-            ]
-          },
-          {
-            "group": "Reporting tokens",
-            "pages": [
-              "GET /v1/organizations/{org_id}/reporting-tokens",
-              "POST /v1/organizations/{org_id}/reporting-tokens",
-              "DELETE /v1/organizations/{org_id}/reporting-tokens/{token_id}"
             ]
           },
           {
@@ -460,6 +451,10 @@
     }
   },
   "redirects": [
+    {
+      "source": "/cloud/guides/usage-reporting",
+      "destination": "/cloud/guides/cloud-platform-management"
+    },
     {
       "source": "/cloud/verification/cloud-api",
       "destination": "/cloud/verification"
