@@ -13,9 +13,13 @@ Signatures can come from a model-serving TEE or the Gateway itself. Before sendi
 
 Build the request body once and retain the exact bytes sent by the client. Retain the raw response bytes before parsing JSON or Server-Sent Events.
 
-For a model-signed Chat completion, send the canonical model ID with `x-no-aliasing: true` and route the request with `X-Model-Pub-Key` set to the verified model public key you selected. Keep the signing identity from that report with the original request.
+For a model-signed Chat completion, send the canonical model ID with `x-no-aliasing: true`. Keep the signing identity from the selected attestation report with the original request.
 
 For [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), require a `provider_tee` receipt from that specific signer. Reject a Gateway receipt or a signature from another candidate, even if that candidate also passed verification.
+
+For **E2EE v4 ML-DSA model receipts**, set `X-Model-Pub-Key` to the routing identifier derived from both verified public keys and the model. Hash the exact encrypted request and response bodies with **SHA-512**, including stream framing. Follow the [model verification steps](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
+
+For **classical signatures and plaintext ML-DSA Gateway receipts**, use **SHA-256**. For classical model signing, set `X-Model-Pub-Key` to the verified model public key.
 
 ```text
 request_hash  = SHA-256(exact request-body bytes)
@@ -38,6 +42,71 @@ curl --fail-with-body -G 'https://cloud-api.near.ai/v1/signature/<CHAT_ID>' \
 A successful (`2xx`) response containing `error_code` and `message` is an unavailable result, not a signature. A `404` means no matching signature was found; it can be retried for a short, bounded interval when the signature may still be recorded. Treat either result as unverified if a signature is required.
 
 Use the same explicit `signing_algo` for the attestation request and the signature request. Their defaults differ: `/v1/signature` defaults to `ecdsa`, while `/v1/attestation/report` defaults to `ed25519` for the gateway report and `ecdsa` for model reports.
+
+## Post-quantum Gateway receipts
+
+This feature is unreleased. Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use this flow when your policy accepts the Gateway as the signer. For encrypted inference, follow the [model receipt flow](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
+
+### Using an SDK
+
+Configure `InferenceClient` with the selected signing algorithm and E2EE disabled.
+The Gateway can read the request and response. The client verifies the Gateway
+before sending the request. Read the full response or finish the stream, then
+verify the result on the same client using the ID below.
+
+| SDK | Verify the completed response |
+| --- | --- |
+| JavaScript (browser and Node.js) | `await client.verifyResponse(id)` |
+| Python | `await client.verify_response(id)` |
+| Rust | `client.verify_response(id).await?` |
+| Go | `client.VerifyResponse(ctx, id)` |
+
+| Plaintext request | ID for `GET /v1/signature/{id}` |
+| --- | --- |
+| Chat Completions and Text Completions | Completion ID |
+| Responses and Messages | Response or message ID |
+| Embeddings, Score, Rerank and Image Generations | `Inference-Id` response header, even if the body contains an `id` |
+
+For plaintext Text Completions, the resolved model must have `attestation_supported=true` in the model catalog. Otherwise, a request for an ML-DSA Gateway signature returns HTTP 400.
+
+On the four routes that use `Inference-Id`, a successful response with `X-Receipt-Status: unavailable` means the result is unverified. Do not repeat the inference request just to obtain a receipt.
+
+For E2EE v4 with ML-DSA, the Gateway supports model TEE signatures on Chat Completions, Embeddings, Score, Rerank, and Image Generations. Select the algorithm with the same `X-Signing-Algo` header. Send the complete encrypted envelope and matching ephemeral key headers. Require `signature_kind=provider_tee` and use the first nonblank `id` from the decrypted response. A Gateway receipt cannot establish which model TEE produced the output.
+
+Unsupported routes and incomplete encryption parameters return HTTP 400. If PQ signing is disabled or unavailable, the Gateway can return HTTP 503 before the route validates the encryption parameters. Omitting the signing header on a plaintext request preserves the route's existing behavior.
+
+### Verifying a receipt separately
+
+1. Call `GET /v1/attestation/report` with the selected `signing_algo` and a fresh `nonce` of 32 random bytes in lowercase hex. Omit `model` for a Gateway-only quote. For TLS binding, set `include_tls_fingerprint=true` and obtain the peer’s SHA-256 SPKI digest from the verified connection.
+2. Verify the Gateway attestation against your original challenge, optional peer digest and workload policy. Check that the verified signing algorithm matches the one you requested. Retain the verified attestation. The JSON `report_data` field alone cannot establish trust.
+3. Set `X-Signing-Algo` to the selected algorithm. On supported plaintext requests this selects one Gateway receipt, even when the model could sign the response. The Gateway signs the exact request and response bodies, including stream framing.
+4. After the response ends, fetch the signature with the ID from the plaintext request table above and the same `signing_algo`. Require `signature_kind=gateway` and verify the ID and body bytes with the verified Gateway attestation.
+
+The standalone functions also verify classical signatures. For ML-DSA, supply the original response ID independently of the signed text.
+
+| SDK | Verify Gateway attestation | Verify response | How to pass the ID |
+| --- | --- | --- | --- |
+| JavaScript | `verifyGatewayAttestation` | `verifyGatewayResponse` | Set `responseId` in the options object. |
+| Python | `verify_gateway_attestation` | `verify_gateway_response` | Pass `response_id=id`. |
+| Rust | `verify_gateway_attestation` | `verify_gateway_response` | Pass `(&signature, id.as_str())` as the third argument. |
+| Go | `VerifyGatewayAttestation` | `VerifyGatewayResponse` | Pass `id` as the fifth argument. |
+
+The Gateway returns the ML-DSA verification key as hex in `signing_public_key`. Its `signing_address` is the lowercase hex SHA-512 digest of the raw key. The quote binds the full public key. The TLS part is one zero byte when omitted, or one byte of value 1 followed by the raw 32-byte peer digest.
+
+```text
+report_data = SHA-512("nearai-gateway-key-v1" || 0x00 || algorithm || 0x00 ||
+                      public_key || tls_part || nonce)
+```
+
+The Gateway signs a compact UTF-8 JSON array in this order. The two body hashes use the existing lowercase SHA-256 hex encoding.
+
+```text
+["nearai-gateway-receipt-v1",algorithm,signing_address,response_id,request_hash,response_hash]
+```
+
+ML-DSA authenticates the Gateway receipt. TLS key exchange, certificates and hardware attestation have separate cryptographic requirements.
+
+## Classical signatures
 
 For `ecdsa`, recover the Ethereum EIP-191 signer from `text` and `signature`, then compare it with `signing_address`. For `ed25519`, verify the UTF-8 bytes of `text` using `signing_address` as the public key. Reject unsupported algorithms.
 
