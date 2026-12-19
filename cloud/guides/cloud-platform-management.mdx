@@ -325,7 +325,7 @@ Amounts named `total_cost` and `total_spent` are in nano-dollars (10^-9 USD); `*
 Each row has:
 
 - `hour`, `workspace_id`, `api_key_id`, `model_id`, `model_name`, `inference_type`
-- `requests`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `total_tokens`
+- `requests`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `total_tokens`. For `audio_transcription` rows, `input_tokens` is seconds of audio, not tokens.
 - `cost_nano`: cost as an integer in nano-USD
 
 The response also has `organization_id`, `complete_until` and, when more rows follow, `next_cursor`. Pass `next_cursor` as `cursor` to get the next page; `limit` sets the page size (default 1000).
