@@ -170,13 +170,12 @@ console.log(`Verified ${receipt.signatureKind} response.`);
 
 ### Golden Measurements
 
-Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
+Set `goldenMeasurements: true` to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```javascript
-import { createDefaultGoldenMeasurementsVerifier, InferenceClient } from '@nearai/inference-sdk/node';
+import { InferenceClient } from '@nearai/inference-sdk/node';
 
-const verifier = createDefaultGoldenMeasurementsVerifier();
-const client = new InferenceClient({ goldenMeasurements: verifier });
+const client = new InferenceClient({ goldenMeasurements: true });
 const result = await client.verify('deepseek-ai/DeepSeek-V4.1-Flash-1017');
 console.log(result.goldenMeasurements);
 ```
@@ -193,7 +192,7 @@ const summary = await verifyGoldenMeasurements({ gateway, models, catalog });
 console.log(summary);
 ```
 
-Pass `{ gateway, models, verifier }` to reuse the client’s verifier or supply your own.
+To share the catalog cache, pass the same verifier as `goldenMeasurements` on the client and `verifier` in the standalone call.
 
 ### Set a TCB policy
 

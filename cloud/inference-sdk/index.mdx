@@ -90,7 +90,9 @@ Responses and Messages use Gateway signatures. See [Verification](/cloud/verific
 
 ### Golden Measurements
 
-Pass a [Golden Measurements](/cloud/verification/golden-measurements) verifier to the client to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. A mismatch stops the request before the client sends your prompt. If the catalog uses a schema version the SDK does not support, it returns `unsupported_schema_version`.
+Enable [Golden Measurements](/cloud/verification/golden-measurements) to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. A mismatch stops the request before the client sends your prompt. If the catalog uses a schema version the SDK does not support, it returns `unsupported_schema_version`.
+
+Golden checks are off by default. Set `goldenMeasurements: true` in JavaScript or `golden_measurements=True` in Python. In Go and Rust, pass a verifier to the client.
 
 The result includes the catalog digest, a Gateway report, and a list of model reports. **An empty model list means only the Gateway was checked.**
 

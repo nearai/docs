@@ -178,13 +178,12 @@ For custom policies and cache settings, see the [Python verification guide](http
 
 ### Golden Measurements
 
-Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
+Set `golden_measurements=True` to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
 
 ```python
-from nearai_inference_sdk import InferenceClient, create_default_golden_measurements_verifier
+from nearai_inference_sdk import InferenceClient
 
-verifier = create_default_golden_measurements_verifier()
-async with InferenceClient(golden_measurements=verifier) as client:
+async with InferenceClient(golden_measurements=True) as client:
     result = await client.verify("deepseek-ai/DeepSeek-V4.1-Flash-1017")
     print(result.golden_measurements)
 ```
@@ -203,7 +202,7 @@ summary = await verify_golden_measurements(gateway, models, catalog=catalog)
 print(summary)
 ```
 
-Pass `verifier=verifier` to reuse the client’s verifier or supply your own.
+To share the catalog cache, pass the same verifier as `golden_measurements` on the client and `verifier` in the standalone call.
 
 ### Streaming
 
