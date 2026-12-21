@@ -54,7 +54,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="zai-org/GLM-5.1-FP8",
+    model="z-ai/glm-5.3-flash",
     messages=[
         {"role": "system", "content": "You are a helpful assistant."},
         {"role": "user", "content": "Explain quantum computing in simple terms."}
@@ -79,7 +79,7 @@ client = AsyncOpenAI(
 
 async def main():
     stream = await client.chat.completions.create(
-        model="zai-org/GLM-5.1-FP8",
+        model="z-ai/glm-5.3-flash",
         messages=[{"role": "user", "content": "Tell me a story about space."}],
         stream=True,
     )
@@ -115,7 +115,7 @@ const openai = new OpenAI({
 async function main() {
   const completion = await openai.chat.completions.create({
     messages: [{ role: 'user', content: 'What is the capital of France?' }],
-    model: 'zai-org/GLM-5.1-FP8',
+    model: 'z-ai/glm-5.3-flash',
   });
 
   console.log(completion.choices[0].message.content);
@@ -136,7 +136,7 @@ const openai = new OpenAI({
 
 async function main() {
   const stream = await openai.chat.completions.create({
-    model: 'zai-org/GLM-5.1-FP8',
+    model: 'z-ai/glm-5.3-flash',
     messages: [{ role: 'user', content: 'Write a haiku about coding.' }],
     stream: true,
   });
@@ -188,7 +188,7 @@ client = OpenAI(
 )
 
 response = client.responses.create(
-    model="z-ai/glm-5.2",
+    model="z-ai/glm-5.3-flash",
     input="Explain confidential inference in one sentence.",
     store=False,
 )
@@ -209,7 +209,7 @@ const openai = new OpenAI({
 
 async function main() {
   const response = await openai.responses.create({
-    model: 'z-ai/glm-5.2',
+    model: 'z-ai/glm-5.3-flash',
     input: 'Explain confidential inference in one sentence.',
     store: false,
   });

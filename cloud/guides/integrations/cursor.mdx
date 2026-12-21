@@ -18,7 +18,7 @@ Use this guide when you want to try NEAR AI Cloud from Cursor's OpenAI-compatibl
 | Setting | Value |
 | --- | --- |
 | Base URL | `https://cloud-api.near.ai/v1` |
-| Model ID | `z-ai/glm-5.2` |
+| Model ID | `z-ai/glm-5.3-flash` |
 | API key | A NEAR AI Cloud API key |
 
 Keep the OpenAI API key toggle enabled while testing NEAR AI Cloud. If you turn it off, Cursor may stop sending requests with your custom key.
@@ -46,10 +46,10 @@ Do not use the full chat completions endpoint as the Cursor base URL. Cursor add
 Use the exact model ID from NEAR AI Cloud:
 
 ```text
-z-ai/glm-5.2
+z-ai/glm-5.3-flash
 ```
 
-Do not invent neutral aliases unless NEAR accepts them. For example, do not rename the model to `glm-5.2`, `nearai-glm`, or another convenience alias unless that exact ID appears in the NEAR model list or in the specific endpoint you are using.
+Keep the `z-ai/` prefix.
 
 For the current model list, see [Model Discovery and Refresh](/cloud/guides/integrations/model-discovery).
 
@@ -58,7 +58,7 @@ For the current model list, see [Model Discovery and Refresh](/cloud/guides/inte
 In Cursor, follow this path:
 
 ```text
-Settings -> Models -> Add OpenAI API Key -> Override OpenAI Base URL -> https://cloud-api.near.ai/v1 -> add model z-ai/glm-5.2
+Settings -> Models -> Add OpenAI API Key -> Override OpenAI Base URL -> https://cloud-api.near.ai/v1 -> add model z-ai/glm-5.3-flash
 ```
 
 Recommended setup:
@@ -70,8 +70,8 @@ Recommended setup:
 5. Keep the OpenAI API key toggle enabled.
 6. Enable **Override OpenAI Base URL**.
 7. Enter `https://cloud-api.near.ai/v1`.
-8. Add a custom model with the exact ID `z-ai/glm-5.2`.
-9. Select `z-ai/glm-5.2` in the Chat or Plan model picker and send a small text-only prompt.
+8. Add a custom model with the exact ID `z-ai/glm-5.3-flash`.
+9. Select `z-ai/glm-5.3-flash` in the Chat or Plan model picker and send a small text-only prompt.
 
 Important caveats:
 
@@ -84,11 +84,11 @@ Important caveats:
 
 Cursor may not automatically discover every model from `GET /v1/models`. When NEAR AI Cloud releases a new model:
 
-1. Check the live model list:
+1. List the current IDs in the catalog.
 
    ```bash
    curl -fsSL https://cloud-api.near.ai/v1/models \
-     | jq '.data[] | select(.id == "z-ai/glm-5.2")'
+     | jq -r '.data[].id'
    ```
 
 2. Copy the exact `id` value.
@@ -105,11 +105,11 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {"role": "user", "content": "Reply with only: near-ai-ok"}
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 
@@ -119,7 +119,7 @@ If curl works, test Cursor with a plain text Chat or Plan prompt. If Cursor fail
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `z-ai/glm-5.2` or another model not listed | Cursor has a stale model picker or does not auto-fetch NEAR's model list. | Confirm the model with `curl https://cloud-api.near.ai/v1/models`, then add the exact model ID manually in Cursor's Models settings. Restart Cursor if the picker does not update. |
+| `z-ai/glm-5.3-flash` or another model not listed | Cursor has a stale model picker or does not auto-fetch NEAR's model list. | Confirm the model with `curl https://cloud-api.near.ai/v1/models`, then add the exact model ID manually in Cursor's Models settings. Restart Cursor if the picker does not update. |
 | `401` | Cursor is not sending a valid NEAR AI Cloud API key, the OpenAI API key toggle is off, or the key is invalid. | Re-enter the NEAR AI Cloud API key, keep the OpenAI API key toggle enabled, and retry the curl smoke test without logging the key. |
 | Wrong base URL `/chat/completions` | The full request endpoint was pasted into Cursor's base URL field. | Use `https://cloud-api.near.ai/v1` as the base URL. Do not append `/chat/completions`; Cursor adds request paths itself. |
 | Cursor-provided models fail after enabling the override | Cursor's custom OpenAI base URL can affect models beyond the one you added. | Disable the OpenAI API key toggle or base URL override when switching back to Cursor-provided models, then reselect the Cursor model. |

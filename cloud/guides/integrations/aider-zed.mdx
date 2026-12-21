@@ -11,7 +11,7 @@ Use the gateway by default:
 | Setting | Value |
 | --- | --- |
 | Base URL | `https://cloud-api.near.ai/v1` |
-| Model ID | `z-ai/glm-5.2` |
+| Model ID | `z-ai/glm-5.3-flash` |
 | API key | A NEAR AI Cloud API key |
 
 Create an API key from the [NEAR AI Cloud Dashboard](https://cloud.near.ai/dashboard/organizations). Do not paste API keys into shared files, docs, issue comments, or screenshots.
@@ -28,25 +28,25 @@ export OPENAI_API_KEY="<your NEAR AI API key>"
 Then run Aider with the `openai/` model prefix:
 
 ```bash
-aider --model openai/z-ai/glm-5.2
+aider --model openai/z-ai/glm-5.3-flash
 ```
 
-To refresh the model, update the command-line model string. For example, after confirming a new model ID from `/v1/models`, replace `openai/z-ai/glm-5.2` with `openai/<new-model-id>`.
+To refresh the model, update the command-line model string. For example, after confirming a new model ID from `/v1/models`, replace `openai/z-ai/glm-5.3-flash` with `openai/<new-model-id>`.
 
 If Aider warns that it does not recognize a new model, first confirm the model works with the curl smoke test below. Aider may need a model metadata update before it can infer limits for a newly released model.
 
-### Optional: set limits and enable reasoning for Aider
+### Optional model settings for Aider
 
-Aider does not auto-detect limits or reasoning for an unknown model ID, so it falls back to generic defaults and may print `Warning ...: Unknown context window size and costs, using sane defaults.` These steps are optional — basic chat and tool calls work without them — but they fix the warning and expose GLM 5.2's thinking. Both files key on the exact `--model` string, so use `openai/z-ai/glm-5.2`.
+If Aider warns about an unknown context window, set the limits from `/v1/models`. Both files below use the exact `--model` string, including the `openai/` prefix.
 
 Set the limits in `.aider.model.metadata.json` and pass it with `--model-metadata-file`:
 
 ```json .aider.model.metadata.json
 {
-  "openai/z-ai/glm-5.2": {
-    "max_input_tokens": 500000,
-    "max_output_tokens": 131072,
-    "max_tokens": 131072,
+  "openai/z-ai/glm-5.3-flash": {
+    "max_input_tokens": 1048576,
+    "max_output_tokens": 1048576,
+    "max_tokens": 1048576,
     "litellm_provider": "openai",
     "mode": "chat"
   }
@@ -56,18 +56,18 @@ Set the limits in `.aider.model.metadata.json` and pass it with `--model-metadat
 Allow the reasoning options in `.aider.model.settings.yml` and pass it with `--model-settings-file`:
 
 ```yaml .aider.model.settings.yml
-- name: openai/z-ai/glm-5.2
+- name: openai/z-ai/glm-5.3-flash
   accepts_settings:
     - reasoning_effort
 ```
 
-`accepts_settings` only allow-lists the reasoning options for this model; it does not turn reasoning on by itself. To actually request reasoning you must also pass `--reasoning-effort` on the launch command, which Aider sends as `extra_body.reasoning_effort` for an `openai/`-prefixed model:
+GLM 5.3 Flash reasons by default. To set an effort level explicitly, allow `reasoning_effort` in the settings file and pass `--reasoning-effort` when starting Aider.
 
 ```bash
-aider --model openai/z-ai/glm-5.2 \
+aider --model openai/z-ai/glm-5.3-flash \
   --model-metadata-file .aider.model.metadata.json \
   --model-settings-file .aider.model.settings.yml \
-  --reasoning-effort high
+  --reasoning-effort medium
 ```
 
 The model name in both files must match the `--model` string exactly, or the entries are ignored.
@@ -92,11 +92,11 @@ Add this provider config to Zed's `settings.json`:
         "api_url": "https://cloud-api.near.ai/v1",
         "available_models": [
           {
-            "name": "z-ai/glm-5.2",
-            "display_name": "GLM 5.2",
-            "max_tokens": 500000,
-            "max_output_tokens": 131072,
-            "reasoning_effort": "xhigh"
+            "name": "z-ai/glm-5.3-flash",
+            "display_name": "GLM 5.3 Flash",
+            "max_tokens": 1048576,
+            "max_output_tokens": 32768,
+            "reasoning_effort": "medium"
           }
         ]
       }
@@ -105,7 +105,9 @@ Add this provider config to Zed's `settings.json`:
 }
 ```
 
-`reasoning_effort` is what makes Zed expose GLM 5.2's thinking: if you omit it, Zed treats the model as non-thinking and shows no thinking toggle or effort variants in the agent panel. GLM 5.2 advertises `reasoning` in `/v1/models`, and it is a Z.AI model, for which Zed's docs recommend `xhigh`. Valid values are `none`, `minimal`, `low`, `medium`, `high`, and `xhigh`. Tool calling does not need a flag here — Zed defaults `openai_compatible` model `capabilities.tools` to `true`.
+Set `max_tokens` to the model’s context window. Zed reserves `max_output_tokens` for the reply before calculating how much input it can keep. A reply budget of `32768` leaves room for conversation history and automatic context compaction.
+
+Set `reasoning_effort` to expose thinking options in Zed. See [Reasoning Models](/cloud/reasoning-models) for how GLM 5.3 Flash interprets each level. Zed enables tool calling by default for OpenAI-compatible models.
 
 To refresh models in Zed, add or update entries in `available_models`, then restart Zed or reselect the provider in the model picker. If you used Agent Settings instead of editing JSON, open the NEAR AI provider entry and update the model ID and context window there.
 
@@ -117,7 +119,7 @@ Verify the model is listed:
 
 ```bash
 curl -fsSL https://cloud-api.near.ai/v1/models \
-  | jq -e '.data[] | select(.id == "z-ai/glm-5.2")'
+  | jq -e '.data[] | select(.id == "z-ai/glm-5.3-flash")'
 ```
 
 Then verify a chat completion:
@@ -127,11 +129,11 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {"role": "user", "content": "Reply with only: near-ai-ok"}
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 

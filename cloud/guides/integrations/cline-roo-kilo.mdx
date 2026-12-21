@@ -12,13 +12,13 @@ Use these values unless you have a tool-specific reason to choose a different mo
 | --- | --- |
 | Base URL | `https://cloud-api.near.ai/v1` |
 | API key | A NEAR AI Cloud API key |
-| Model ID | `z-ai/glm-5.2` |
+| Model ID | `z-ai/glm-5.3-flash` |
 
 ## Prerequisites
 
 - A NEAR AI Cloud API key stored in the tool's secret field, keychain, or an environment variable such as `NEARAI_API_KEY`.
 - A Cline, Roo Code, or Kilo Code install that supports custom OpenAI-compatible providers.
-- The current model ID from [Model Discovery](/cloud/guides/integrations/model-discovery) if you are not using `z-ai/glm-5.2`.
+- The current model ID from [Model Discovery](/cloud/guides/integrations/model-discovery) if you are not using `z-ai/glm-5.3-flash`.
 
 ## Base URL
 
@@ -32,7 +32,7 @@ Do not paste the full chat completions request URL into a base URL field. The to
 
 ## Model ID
 
-Use `z-ai/glm-5.2` as the model ID. Copy model IDs exactly as returned by:
+Use `z-ai/glm-5.3-flash` as the model ID. Copy model IDs exactly as returned by:
 
 ```bash
 curl https://cloud-api.near.ai/v1/models
@@ -47,11 +47,11 @@ In Cline settings, configure the provider with:
 | API Provider | `OpenAI Compatible` |
 | Base URL | `https://cloud-api.near.ai/v1` |
 | API Key | Your NEAR AI Cloud API key |
-| Model ID | `z-ai/glm-5.2` |
+| Model ID | `z-ai/glm-5.3-flash` |
 
 After saving, run a small prompt in Cline. If the model is not listed, enter the model ID manually.
 
-Cline's OpenAI Compatible provider also has a collapsible **Model Configuration** section. It is optional for basic chat, but recommended so Cline budgets context correctly instead of using its generic defaults (context window 128000, max output unset): set **Context Window Size** to `500000` and **Max Output Tokens** to `131072` (from `/v1/models`). To use GLM 5.2's thinking, set the **Reasoning Effort** selector (low/medium/high).
+In **Model Configuration**, set **Context Window Size** and **Max Output Tokens** to `1048576` to match the limits in `/v1/models`. GLM 5.3 Flash reasons by default. Use **Reasoning Effort** to adjust [reasoning](/cloud/reasoning-models).
 
 ## Configure Roo Code
 
@@ -62,11 +62,11 @@ In Roo Code settings, configure the provider with:
 | API Provider | `OpenAI Compatible` |
 | Base URL | `https://cloud-api.near.ai/v1` |
 | API Key | Your NEAR AI Cloud API key |
-| Model ID | `z-ai/glm-5.2` |
+| Model ID | `z-ai/glm-5.3-flash` |
 
-Roo Code requires native OpenAI tool calling. If the selected model or provider path does not support OpenAI-compatible tool calls, Roo Code will fail tool-use workflows even if basic chat requests work. Choose a NEAR AI Cloud model whose `/v1/models` record includes tool support when you need Roo Code's coding-agent tools. GLM 5.2 lists `tools` in `/v1/models`, and Roo forwards the OpenAI `tools` array to OpenAI-compatible endpoints regardless of any per-model flag, so no extra capability toggle is needed for tool use.
+Roo Code requires native tool calling. Check that `supported_features` in `/v1/models` includes `tools` for your model. GLM 5.3 Flash supports it.
 
-Roo Code's OpenAI Compatible provider also exposes custom-model fields under **Model Configuration**. They are optional, but recommended for correct context budgeting: set **Context Window Size** to `500000` and **Max Output Tokens** to `131072` (from `/v1/models`). To use GLM 5.2's thinking, check **Enable Reasoning Effort** and pick a level (low/medium/high/xhigh).
+In **Model Configuration**, set **Context Window Size** and **Max Output Tokens** to `1048576`. To adjust reasoning, check **Enable Reasoning Effort** and pick a level.
 
 ## Configure Kilo Code
 
@@ -79,16 +79,16 @@ Kilo Code supports a custom provider flow. In the Providers tab, add a custom pr
 | Provider API | `OpenAI Compatible` |
 | Base URL | `https://cloud-api.near.ai/v1` |
 | API key | Your NEAR AI Cloud API key |
-| Models | Select `z-ai/glm-5.2` if auto-fetched, or add it manually |
+| Models | Select `z-ai/glm-5.3-flash` if auto-fetched, or add it manually |
 
-When the base URL is valid, Kilo can auto-fetch models from NEAR AI Cloud's OpenAI-compatible `/v1/models` endpoint. If auto-fetch does not show the model, add `z-ai/glm-5.2` manually with display name `GLM 5.2`.
+When the base URL is valid, Kilo can auto-fetch models from NEAR AI Cloud's OpenAI-compatible `/v1/models` endpoint. If auto-fetch does not show the model, add `z-ai/glm-5.3-flash` manually with display name `GLM 5.3 Flash`.
 
 If you use Kilo's config file for a manual model, keep the provider ID and model ID aligned:
 
 ```json
 {
   "$schema": "https://app.kilo.ai/config.json",
-  "model": "nearai/z-ai/glm-5.2",
+  "model": "nearai/z-ai/glm-5.3-flash",
   "provider": {
     "nearai": {
       "options": {
@@ -96,13 +96,13 @@ If you use Kilo's config file for a manual model, keep the provider ID and model
         "baseURL": "https://cloud-api.near.ai/v1"
       },
       "models": {
-        "z-ai/glm-5.2": {
-          "name": "GLM 5.2",
+        "z-ai/glm-5.3-flash": {
+          "name": "GLM 5.3 Flash",
           "tool_call": true,
           "reasoning": true,
           "limit": {
-            "context": 500000,
-            "output": 131072
+            "context": 1048576,
+            "output": 1048576
           }
         }
       }
@@ -128,7 +128,7 @@ Before debugging tool settings, verify the NEAR AI Cloud gateway and model:
 
 ```bash
 curl -fsSL https://cloud-api.near.ai/v1/models \
-  | jq -e '.data[] | select(.id == "z-ai/glm-5.2")'
+  | jq -e '.data[] | select(.id == "z-ai/glm-5.3-flash")'
 ```
 
 Then test a chat completion:
@@ -138,11 +138,11 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {"role": "user", "content": "Reply with only: near-ai-ok"}
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 
@@ -150,11 +150,11 @@ curl https://cloud-api.near.ai/v1/chat/completions \
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `model not listed` | The tool cached an older model list, or the model must be entered manually. | Check `/v1/models`, copy `z-ai/glm-5.2`, then paste it into Cline or Roo manually. For Kilo, re-save the provider to auto-fetch from `/v1/models`, or add the model manually. |
+| `model not listed` | The tool cached an older model list, or the model must be entered manually. | Check `/v1/models`, copy `z-ai/glm-5.3-flash`, then paste it into Cline or Roo manually. For Kilo, re-save the provider to auto-fetch from `/v1/models`, or add the model manually. |
 | `401` | Missing, invalid, or expired NEAR AI Cloud API key. | Generate or copy a NEAR AI Cloud API key, store it in the tool's API key field or `NEARAI_API_KEY`, and retry without logging the key. |
 | Wrong base URL includes `/chat/completions` | A full request URL was pasted into a base URL field. | Use `https://cloud-api.near.ai/v1` in provider settings. Keep `/chat/completions` only in curl or HTTP request URLs. |
 | Roo Code tool calls fail | Roo Code requires native OpenAI tool calling. | Use a NEAR AI Cloud model whose metadata includes tool support, and verify basic chat plus tool-use workflows after saving. |
-| Kilo shows the provider but no usable model | Auto-fetch failed or model limits were not set for a manual model. | Re-save the provider, then add `z-ai/glm-5.2` manually if needed. For manual config, set context and output limits from `/v1/models`. |
+| Kilo shows the provider but no usable model | Auto-fetch failed or model limits were not set for a manual model. | Re-save the provider, then add `z-ai/glm-5.3-flash` manually if needed. For manual config, set context and output limits from `/v1/models`. |
 
 ## Sources Checked
 

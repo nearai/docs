@@ -62,7 +62,7 @@ For any model already in the models.dev catalog, a `model` line is the whole con
 
 With `NEARAI_API_KEY` exported, `opencode` starts against NEAR AI Cloud. You can also skip the config file entirely and pick the model with `/models` in the TUI.
 
-`z-ai/glm-5.3-flash` is not in the catalog yet, so it needs the extra step in the next section. Use the check under [Refresh models](#refresh-models) to see which side of the line a given model falls on.
+Use the checks under [Refresh models](#refresh-models) to see whether your model needs a manual entry.
 
 ### Models newer than the catalog
 
@@ -81,7 +81,7 @@ The catalog lags NEAR AI Cloud releases. If `/models` does not list the model yo
           "reasoning": true,
           "limit": {
             "context": 1048576,
-            "output": 131072
+            "output": 1048576
           }
         }
       }
@@ -115,7 +115,7 @@ If your OpenCode version predates the catalog's `nearai` entry, define the provi
           "reasoning": true,
           "limit": {
             "context": 1048576,
-            "output": 131072
+            "output": 1048576
           }
         }
       }

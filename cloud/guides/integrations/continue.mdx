@@ -35,7 +35,7 @@ Do not append `/chat/completions` to `apiBase`. Continue adds the request path w
 Use the NEAR AI Cloud gateway model ID:
 
 ```text
-z-ai/glm-5.2
+z-ai/glm-5.3-flash
 ```
 
 Check [Model Discovery and Refresh](/cloud/guides/integrations/model-discovery) when you need the freshest model list.
@@ -50,22 +50,22 @@ version: 0.0.1
 schema: v1
 
 models:
-  - name: NEAR AI GLM 5.2
+  - name: NEAR AI GLM 5.3 Flash
     provider: openai
-    model: z-ai/glm-5.2
+    model: z-ai/glm-5.3-flash
     apiBase: https://cloud-api.near.ai/v1
     apiKey: ${{ secrets.NEARAI_API_KEY }}
     capabilities:
       - tool_use
-    contextLength: 500000
+    contextLength: 1048576
     defaultCompletionOptions:
-      maxTokens: 131072
+      maxTokens: 8192
       reasoning: true
 ```
 
-`capabilities: [tool_use]` is required for Agent mode. Continue only auto-detects native tool calling for a fixed list of model names (GPT, o-series, and a few others); for a custom model ID like `z-ai/glm-5.2` it defaults to no tool support, so you must set `tool_use` explicitly or Agent mode falls back to a degraded prompt-based tool path instead of native function calling. GLM 5.2 advertises `tools` in `/v1/models`, so this is accurate, not aspirational.
+Set `capabilities: [tool_use]` explicitly so Continue can use native tool calling in Agent mode. GLM 5.3 Flash lists `tools` in `supported_features`.
 
-The remaining fields are optional metadata that match the live `/v1/models` record. `contextLength: 500000` and `maxTokens: 131072` set the context and output budgets. `defaultCompletionOptions.reasoning: true` tells Continue to display and parse the model's thinking output — with `provider: openai` it is not added to the request, so it does not turn reasoning on. GLM 5.2 emits reasoning by default server-side, and this flag surfaces it in Continue's thinking pane. Basic chat works without these fields.
+Set `contextLength` from `/v1/models`. The example caps each reply at 8192 tokens so the prompt and conversation history have room in the context window. GLM 5.3 Flash reasons by default. With `provider: openai`, `defaultCompletionOptions.reasoning: true` tells Continue to display the reasoning it receives.
 
 Reload Continue after saving the config. In VS Code, use the command palette and run `Developer: Reload Window` if the model list does not update.
 
@@ -89,14 +89,14 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {
         "role": "user",
         "content": "Reply with only: near-ai-ok"
       }
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 
@@ -106,7 +106,7 @@ If curl fails, fix the NEAR AI Cloud key, model ID, or network path before chang
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| model not listed | Continue has not loaded the new `config.yaml`, the model picker is stale, or the model entry was not added to `models`. | Confirm the YAML contains `model: z-ai/glm-5.2`, save the file, then reload the IDE or restart Continue. |
+| model not listed | Continue has not loaded the new `config.yaml`, the model picker is stale, or the model entry was not added to `models`. | Confirm the YAML contains `model: z-ai/glm-5.3-flash`, save the file, then reload the IDE or restart Continue. |
 | `401` | The secret is missing, invalid, or not visible to the Continue process. | Put `NEARAI_API_KEY=...` in a workspace `.env`, workspace `.continue/.env`, or `~/.continue/.env`, then restart the IDE. For the CLI, export the variable before running `cn`. |
 | Wrong base URL includes `/chat/completions` | The full curl request URL was pasted into `apiBase`. | Set `apiBase: https://cloud-api.near.ai/v1`. Use `/chat/completions` only in full request URLs such as the curl smoke test. |
 | Continue calls `/responses` and the request fails | Some OpenAI model families can make Continue use Responses features that require provider-side storage or built-in tools. NEAR AI Cloud supports only [stateless Responses](/cloud/guides/stateless-responses). | Add `useResponsesApi: false` to the affected model entry only if logs show Continue is calling `/responses`; keep it out of the default config. |
@@ -115,9 +115,9 @@ Example targeted fallback:
 
 ```yaml
 models:
-  - name: NEAR AI GLM 5.2
+  - name: NEAR AI GLM 5.3 Flash
     provider: openai
-    model: z-ai/glm-5.2
+    model: z-ai/glm-5.3-flash
     apiBase: https://cloud-api.near.ai/v1
     apiKey: ${{ secrets.NEARAI_API_KEY }}
     capabilities:
