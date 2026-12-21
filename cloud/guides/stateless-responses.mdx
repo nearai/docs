@@ -210,7 +210,7 @@ Existing historical records and objects are not deleted by the API retirement. T
 
 ## Response IDs and Signatures
 
-A stateless response still has a `resp_` ID, but the ID does not refer to retrievable response history. For a completed response, NEAR AI Cloud attempts to store a gateway signature over request and response digests. Signature persistence is best-effort, so `GET /v1/signature/resp_*` is not guaranteed to succeed. Stored signatures can be looked up for 3 days after the response is created. Raw request and response content is not stored with that signature.
+A stateless response still has a `resp_` ID, but the ID does not refer to retrievable response history. For a completed response, NEAR AI Cloud attempts to store a gateway signature over request and response digests. Signature persistence is best-effort, so `GET /v1/signature/resp_*` is not guaranteed to succeed. Stored signatures are kept for 3 days after the response is created; later lookups are not guaranteed to succeed. Raw request and response content is not stored with that signature.
 
 ## Related Guides
 
