@@ -1,4 +1,4 @@
-name: Check broken links
+name: Check documentation
 
 on:
   pull_request:
@@ -6,6 +6,13 @@ on:
     branches:
       - main
   workflow_dispatch:
+  repository_dispatch:
+    types: [model_catalog_changed]
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: read
 
 jobs:
   broken-links:
@@ -14,8 +21,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check OpenAPI contract and regeneration
+      - name: Run documentation tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Check published model examples
+        env:
+          NEARAI_API_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.NEARAI_API_KEY || '' }}
+        run: |
+          if [[ -n "$NEARAI_API_KEY" ]]; then
+            python3 scripts/check_models.py --smoke
+          else
+            python3 scripts/check_models.py
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@v4

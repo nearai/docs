@@ -33,8 +33,9 @@ tool-specific reason makes a small adjustment clearer:
 - Use `https://cloud-api.near.ai/v1` as the default gateway base URL.
 - Do not append `/chat/completions` to base URL fields. Use that path only in
   full request URLs, such as curl smoke tests.
-- Use model IDs that NEAR AI Cloud actually exposes. Prefer `z-ai/glm-5.2` when a
-  guide needs a current example model.
+- Copy the canonical `id` from `/v1/models` for each example. Check its limits
+  and features, and allow room for reasoning tokens in the quick test.
+  Keep historical aliases in explanatory prose only.
 - Avoid static duplicated model catalogs in individual guides. Link to the
   canonical model discovery guide when model freshness matters.
 - Avoid overclaiming support. If a tool only documents partial OpenAI-compatible
@@ -80,23 +81,10 @@ catalog, or needs manual model entry updates.
 
 ### Quick test
 
-Include a curl smoke test against NEAR AI Cloud. Use the full request URL here:
-
-```bash
-curl https://cloud-api.near.ai/v1/chat/completions \
-  -H "Authorization: Bearer $NEARAI_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "z-ai/glm-5.2",
-    "messages": [
-      {
-        "role": "user",
-        "content": "Reply with one sentence confirming the model is reachable."
-      }
-    ],
-    "max_tokens": 64
-  }'
-```
+Adapt the [Model Discovery smoke test](../cloud/guides/integrations/model-discovery.mdx#curl-smoke-test)
+to the endpoint and model used by the client. Keep the `near-ai-ok` prompt
+so the integration check can verify the final answer. Run
+`python3 scripts/check_models.py` to check the guide against the live catalog.
 
 ### Troubleshooting
 

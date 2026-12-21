@@ -7,7 +7,7 @@
 
   **Private. Intelligent. Yours.**
 
-  [![Check broken links](https://github.com/nearai/docs/actions/workflows/broken-links.yml/badge.svg)](https://github.com/nearai/docs/actions/workflows/broken-links.yml)
+  [![Check documentation](https://github.com/nearai/docs/actions/workflows/broken-links.yml/badge.svg)](https://github.com/nearai/docs/actions/workflows/broken-links.yml)
   [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen)](https://nodejs.org/)
   [![Mintlify](https://img.shields.io/badge/Built%20with-Mintlify-18E299)](https://mintlify.com/)
   [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -65,7 +65,11 @@ mint validate
 mint broken-links
 ```
 
-Run both before opening a pull request; CI runs the broken-link check on every PR.
+Run both before opening a pull request. To check model IDs in examples against the live catalog, run `python3 scripts/check_models.py`. This also checks that each integration guide has a gateway quick test.
+
+To send the quick tests, set `NEARAI_API_KEY` in your environment and run `python3 scripts/check_models.py --smoke`. Identical requests run once. These calls use API credits.
+
+CI checks the catalog on pull requests, pushes to `main`, and every six hours. A `model_catalog_changed` repository dispatch runs the checks on demand. Pull requests use only the public catalog. Runs on `main` also send the quick tests when the API key is configured.
 
 ## Available Commands
 

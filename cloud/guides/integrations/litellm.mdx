@@ -34,10 +34,10 @@ Do not append `/chat/completions` to `api_base`. LiteLLM and the OpenAI client a
 Use LiteLLM's OpenAI-compatible prefix for the upstream model:
 
 ```text
-openai/z-ai/glm-5.2
+openai/z-ai/glm-5.3-flash
 ```
 
-The `openai/` prefix tells LiteLLM to send the request through OpenAI-compatible chat completions. The NEAR AI Cloud model ID after the prefix is `z-ai/glm-5.2`.
+The `openai/` prefix tells LiteLLM to send the request through OpenAI-compatible chat completions. The NEAR AI Cloud model ID after the prefix is `z-ai/glm-5.3-flash`.
 
 Check [Model Discovery and Refresh](/cloud/guides/integrations/model-discovery) when you need the freshest NEAR AI Cloud model list.
 
@@ -53,7 +53,7 @@ import os
 import litellm
 
 response = litellm.completion(
-    model="openai/z-ai/glm-5.2",
+    model="openai/z-ai/glm-5.3-flash",
     api_base="https://cloud-api.near.ai/v1",
     api_key=os.environ["NEARAI_API_KEY"],
     messages=[
@@ -62,7 +62,7 @@ response = litellm.completion(
             "content": "Reply with only: near-ai-ok",
         }
     ],
-    max_tokens=20,
+    max_tokens=256,
 )
 
 print(response.choices[0].message.content)
@@ -74,9 +74,9 @@ Expose NEAR AI Cloud through LiteLLM Proxy with a local model alias:
 
 ```yaml
 model_list:
-  - model_name: nearai-glm-5.2
+  - model_name: nearai-glm
     litellm_params:
-      model: openai/z-ai/glm-5.2
+      model: openai/z-ai/glm-5.3-flash
       api_base: https://cloud-api.near.ai/v1
       api_key: os.environ/NEARAI_API_KEY
 
@@ -99,37 +99,37 @@ curl http://127.0.0.1:4000/chat/completions \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "nearai-glm-5.2",
+    "model": "nearai-glm",
     "messages": [
       {
         "role": "user",
         "content": "Reply with only: near-ai-ok"
       }
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 
 ### Optional: report capabilities and limits
 
-LiteLLM passes tool calls and reasoning through the `openai/` path regardless of metadata, so the config above is enough to use GLM 5.2. If you want LiteLLM's introspection endpoints (`/v1/models`, `/v1/model/info`, `/model_group/info`) to report GLM 5.2's real capabilities — instead of defaulting to `false`/`null` because `z-ai/glm-5.2` is not in LiteLLM's built-in model map — add a sibling `model_info` block:
+To show the model’s capabilities and limits in LiteLLM, add a `model_info` block alongside `litellm_params`.
 
 ```yaml
 model_list:
-  - model_name: nearai-glm-5.2
+  - model_name: nearai-glm
     litellm_params:
-      model: openai/z-ai/glm-5.2
+      model: openai/z-ai/glm-5.3-flash
       api_base: https://cloud-api.near.ai/v1
       api_key: os.environ/NEARAI_API_KEY
     model_info:
       supports_function_calling: true
       supports_reasoning: true
-      supports_vision: false
-      max_input_tokens: 500000
-      max_output_tokens: 131072
+      supports_vision: true
+      max_input_tokens: 1048576
+      max_output_tokens: 1048576
 ```
 
-The values match the live `/v1/models` record for `z-ai/glm-5.2` (tools and reasoning supported, text-only, context 500000, output 131072). This block is reporting metadata only; it does not change request behavior.
+These settings reflect `supported_features`, `input_modalities`, `context_length`, and `max_output_length` from `/v1/models`. They control what LiteLLM reports about the model.
 
 ## Refresh models
 
@@ -159,14 +159,14 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {
         "role": "user",
         "content": "Reply with only: near-ai-ok"
       }
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 
@@ -176,10 +176,10 @@ If curl fails, fix the NEAR AI Cloud key, model ID, or network path before chang
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| model not listed in LiteLLM Proxy | The proxy only exposes `model_list` aliases, or the config was not reloaded after adding the model. | Add a `model_list` entry with a readable `model_name`, set `litellm_params.model` to `openai/z-ai/glm-5.2`, then restart or reload the proxy. |
+| model not listed in LiteLLM Proxy | The proxy only exposes `model_list` aliases, or the config was not reloaded after adding the model. | Add a `model_list` entry with a readable `model_name`, set `litellm_params.model` to `openai/z-ai/glm-5.3-flash`, then restart or reload the proxy. |
 | `401` | `NEARAI_API_KEY` is missing, invalid, or not visible to the Python process or proxy container. | Export `NEARAI_API_KEY` in the same shell that runs Python or pass it into the proxy container. Keep `api_key: os.environ/NEARAI_API_KEY` in the proxy config. |
 | Wrong base URL includes `/chat/completions` | The full curl URL was pasted into `api_base`. | Set `api_base: https://cloud-api.near.ai/v1`. Use `/chat/completions` only in full request URLs such as curl smoke tests or requests sent to the proxy. |
-| LiteLLM returns a routing or provider error | The LiteLLM upstream model value is missing the OpenAI-compatible provider prefix. | Use `openai/z-ai/glm-5.2` in the SDK and in `litellm_params.model`. Proxy callers can use your local alias, such as `nearai-glm-5.2`. |
+| LiteLLM returns a routing or provider error | The LiteLLM upstream model value is missing the OpenAI-compatible provider prefix. | Use `openai/z-ai/glm-5.3-flash` in the SDK and in `litellm_params.model`. Proxy callers can use your local alias, such as `nearai-glm`. |
 
 ## Related guides
 

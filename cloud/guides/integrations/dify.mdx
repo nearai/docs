@@ -17,11 +17,11 @@ Use these NEAR AI Cloud values unless you are intentionally testing a different 
 | Setting | Value |
 | --- | --- |
 | Base URL | `https://cloud-api.near.ai/v1` |
-| Model ID | `z-ai/glm-5.2` |
-| Context length | `500000` |
-| Output limit | `131072` |
+| Model ID | `z-ai/glm-5.3-flash` |
+| Context length | `1048576` |
+| Output limit | `1048576` |
 
-The context and output limits above come from the live NEAR AI Cloud `/v1/models` metadata for `z-ai/glm-5.2`.
+The context and output limits above come from the live NEAR AI Cloud `/v1/models` metadata for `z-ai/glm-5.3-flash`.
 
 ## Install or Select the Plugin
 
@@ -36,19 +36,19 @@ Add a custom model with these values:
 | Dify field | Value |
 | --- | --- |
 | Type | `LLM` |
-| Name | `z-ai/glm-5.2` |
+| Name | `z-ai/glm-5.3-flash` |
 | API Key | Your NEAR AI Cloud API key |
 | URL | `https://cloud-api.near.ai/v1` |
-| Context size | `500000` |
-| Maximum output tokens | `131072` |
+| Context size | `1048576` |
+| Maximum output tokens | `1048576` |
 | Function Call Type | `Tool Call` |
 | Thinking Mode Support | `Both Modes` |
 | Compatibility mode | `Enable extra settings` |
 | Structured Output | `Support` |
 
-Keep the model name exactly as NEAR AI Cloud returns it. Do not rename it to `glm-5.2`, `GLM-5.2-FP8`, or an OpenAI model name unless `/v1/models` lists that exact ID for the gateway.
+Copy the full `id` from `/v1/models`, including the `z-ai/` prefix.
 
-The four capability fields below the limits default to "off" in the OpenAI-API-compatible plugin, so they must be set explicitly for GLM 5.2 (which advertises `tools`, `structured_outputs`, `reasoning`, and `json_mode` in `/v1/models`):
+GLM 5.3 Flash lists `tools`, `structured_outputs`, `reasoning`, and `json_mode` in `/v1/models`. Configure each capability in the plugin.
 
 - **Function Call Type** defaults to `Not Support` (`no_call`). With the default, the plugin does not send the OpenAI `tools` array to NEAR AI Cloud and marks the model non-tool-capable in agent apps. Set it to `Tool Call` to enable tool/agent use.
 - **Thinking Mode Support** defaults to `Only Non-Thinking Mode` (`not_supported`), which disables thinking and strips reasoning content from responses. Set it to `Both Modes` to expose the thinking toggle and the `reasoning_effort` parameter.
@@ -75,14 +75,15 @@ When NEAR AI Cloud releases a new model:
 4. Add a new custom model with the copied `id`, the same URL, and the context/output limits from the live metadata.
 5. Test and save the new model.
 
-For GLM 5.2, the targeted metadata check is:
+Check the limits and capabilities for GLM 5.3 Flash.
 
 ```bash
 curl -fsSL https://cloud-api.near.ai/v1/models \
-  | jq '.data[] | select(.id == "z-ai/glm-5.2") | {
+  | jq -e '.data[] | select(.id == "z-ai/glm-5.3-flash") | {
       id,
       context_length,
       max_output_length,
+      supported_features,
       top_provider
     }'
 ```
@@ -93,7 +94,7 @@ Before debugging Dify settings, verify the model appears in NEAR AI Cloud's Open
 
 ```bash
 curl -fsSL https://cloud-api.near.ai/v1/models \
-  | jq -e '.data[] | select(.id == "z-ai/glm-5.2")'
+  | jq -e '.data[] | select(.id == "z-ai/glm-5.3-flash")'
 ```
 
 Then test the same base URL, API key, and model with chat completions:
@@ -103,11 +104,11 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {"role": "user", "content": "Reply with only: near-ai-ok"}
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
 
@@ -117,7 +118,7 @@ If curl fails, fix the NEAR AI Cloud key, model ID, or base URL before changing 
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `model not listed` | The model was not added to Dify's OpenAI-API-compatible custom provider, or Dify is showing an older provider configuration. | Check `https://cloud-api.near.ai/v1/models`, copy `z-ai/glm-5.2`, add it as a custom model, then test and save the provider again. |
+| `model not listed` | The model was not added to Dify's OpenAI-API-compatible custom provider, or Dify is showing an older provider configuration. | Check `https://cloud-api.near.ai/v1/models`, copy `z-ai/glm-5.3-flash`, add it as a custom model, then test and save the provider again. |
 | `401` | The NEAR AI Cloud API key is missing, invalid, expired, or pasted into the wrong provider. | Replace the key in the OpenAI-API-compatible provider entry. Do not log or share the key while testing. |
 | Wrong base URL includes `/chat/completions` | The full request endpoint was pasted into Dify's URL field. | Set the Dify URL field to `https://cloud-api.near.ai/v1`. Dify adds `/chat/completions` when it sends chat requests. |
 | Test fails after adding a new model | The model ID or limits were copied from stale notes instead of live NEAR AI Cloud metadata. | Re-run the `/v1/models` command, copy the exact `id`, `context_length`, and `max_output_length`, then update the Dify custom model. |

@@ -7,46 +7,48 @@ description: "Discover current NEAR AI Cloud models and refresh stale client mod
 
 Use this guide when a client does not show a newly released NEAR AI Cloud model.
 
-Most tools should use:
+Use the gateway base URL and a model ID from the live catalog. The examples here use GLM 5.3 Flash.
 
 | Setting | Value |
 | --- | --- |
 | Base URL | `https://cloud-api.near.ai/v1` |
-| Model ID | `z-ai/glm-5.2` |
+| Model ID | `z-ai/glm-5.3-flash` |
 | API key | A NEAR AI Cloud API key |
 
-Do not copy a full static model catalog into your tool config. Check the live APIs, then copy only the model IDs your client needs.
+<Note>
+An older ID such as `z-ai/glm-5.2` can still work as an alias in chat requests even when it has no entry in `/v1/models`. For discovery and new configurations, copy the exact `id` from the catalog.
+</Note>
 
 ## Discover gateway models
 
-The gateway model list is available from:
+List the current model IDs.
 
 ```bash
-curl https://cloud-api.near.ai/v1/models
+curl -fsSL https://cloud-api.near.ai/v1/models | jq -r '.data[].id'
 ```
 
-To find the GLM 5.2 entry:
+Look up a specific model to check its limits and capabilities. With `jq -e`, the command exits with a nonzero status if the ID is missing.
 
 ```bash
 curl -fsSL https://cloud-api.near.ai/v1/models \
-  | jq '.data[] | select(.id == "z-ai/glm-5.2")'
+  | jq -e '.data[] | select(.id == "z-ai/glm-5.3-flash")'
 ```
 
 The response uses OpenAI-style model objects plus NEAR AI Cloud metadata. Important field names include:
 
 | Field | Meaning |
 | --- | --- |
-| `id` | The model ID to use with the gateway. For GLM 5.2, use `z-ai/glm-5.2`. |
+| `id` | Canonical model ID to copy into your client. |
 | `name` | Human-readable display name. |
-| `context_length` | Maximum input context length reported for the model. |
-| `max_output_length` | Maximum output length reported by NEAR AI Cloud. |
+| `context_length` | Size of the context window in tokens. |
+| `max_output_length` | Output token limit, when provided. |
 | `top_provider.context_length` | Provider context length used by clients that read OpenRouter-style metadata. |
 | `top_provider.max_completion_tokens` | Provider maximum completion tokens used by clients that read OpenRouter-style metadata. |
 | `supported_features` | Feature flags such as `tools`, `structured_outputs`, `reasoning`, and `json_mode`. |
 | `supported_sampling_parameters` | Supported request parameters such as `temperature`, `top_p`, `max_tokens`, and `stop`. |
 | `input_modalities` and `output_modalities` | Supported input and output types. |
 
-As checked on 2026-06-23, the live GLM 5.2 gateway record reports `top_provider.context_length: 500000`, `top_provider.max_completion_tokens: 131072`, and `max_output_length: 131072`.
+Use the limits and features from the selected entry when configuring a client. Leave room in the context window for both the prompt and the reply.
 
 ## Use the Gateway
 
@@ -64,11 +66,7 @@ Client model lists can become stale for three common reasons:
 2. The client uses a separate catalog, such as models.dev, instead of reading NEAR AI Cloud live.
 3. The client requires a manual model list in a settings file, environment variable, or admin UI.
 
-When NEAR releases a new model, check `https://cloud-api.near.ai/v1/models`, copy the new `id`, and paste that exact value into the client's model field. For GLM 5.2, copy:
-
-```text
-z-ai/glm-5.2
-```
+When you switch models, refresh the list and update any manual settings for context length, output limits, and tool support.
 
 ## Tool behavior matrix
 
@@ -84,7 +82,7 @@ First verify that the model is listed:
 
 ```bash
 curl -fsSL https://cloud-api.near.ai/v1/models \
-  | jq -e '.data[] | select(.id == "z-ai/glm-5.2")'
+  | jq -e '.data[] | select(.id == "z-ai/glm-5.3-flash")'
 ```
 
 Then test a chat completion through the gateway:
@@ -94,19 +92,22 @@ curl https://cloud-api.near.ai/v1/chat/completions \
   -H "Authorization: Bearer $NEARAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.3-flash",
     "messages": [
       {"role": "user", "content": "Reply with only: near-ai-ok"}
     ],
-    "max_tokens": 20
+    "max_tokens": 256
   }'
 ```
+
+Look for `near-ai-ok` in `choices[0].message.content`. If `finish_reason` is `length` and the answer is empty, raise `max_tokens` to allow for reasoning tokens.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| model not listed | The client cached an older model list, uses a catalog that has not updated, or requires manual config. | Run the `/v1/models` curl check, copy `z-ai/glm-5.2`, and paste it into the client's custom model field. Re-save, reconnect, or restart the client. |
+| Model missing from the catalog | The ID may be an alias or the model may have been retired. | List the current IDs and select a model with the features you need. |
+| Model listed in the catalog but missing from the client | The client may cache its list or use a separate catalog. | Refresh the provider or add the exact `id` manually. |
 | `401` | Missing, invalid, or expired NEAR AI Cloud API key. | Generate or copy a NEAR AI Cloud API key, store it in the client's secret field or environment variable, and retry without logging the key. |
 | Wrong base URL includes `/chat/completions` | The client expects a base URL, but the full request endpoint was pasted. | Use `https://cloud-api.near.ai/v1`. Do not append `/chat/completions` to a base URL field. |
 
@@ -118,7 +119,7 @@ curl https://cloud-api.near.ai/v1/chat/completions \
 
 ## Sources Checked
 
-Sources checked on 2026-06-23:
+Sources checked on 2026-12-21.
 
 - [NEAR AI Cloud models API](https://cloud-api.near.ai/v1/models)
 - [models.dev catalog](https://models.dev/)
