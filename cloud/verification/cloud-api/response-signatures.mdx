@@ -35,6 +35,10 @@ curl --fail-with-body -G 'https://cloud-api.near.ai/v1/signature/<CHAT_ID>' \
   -H 'Authorization: Bearer <YOUR_NEAR_AI_CLOUD_API_KEY>'
 ```
 
+<Warning>
+Signatures can be looked up for 3 days after the response is created. After that, `/v1/signature` no longer returns them. Fetch each signature as soon as its response completes. If you need to verify a response later, save the signature together with the exact request and response bytes and your verified preflight evidence.
+</Warning>
+
 A successful (`2xx`) response containing `error_code` and `message` is an unavailable result, not a signature. A `404` means no matching signature was found; it can be retried for a short, bounded interval when the signature may still be recorded. Treat either result as unverified if a signature is required.
 
 Use the same explicit `signing_algo` for the attestation request and the signature request. Their defaults differ: `/v1/signature` defaults to `ecdsa`, while `/v1/attestation/report` defaults to `ed25519` for the gateway report and `ecdsa` for model reports.

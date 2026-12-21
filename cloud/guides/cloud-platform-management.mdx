@@ -332,6 +332,23 @@ The response also has `organization_id`, `complete_until` and, when more rows fo
 
 Hours appear once they ended at least 2 hours ago. `complete_until` is the exclusive end of the hours the response can include, so you can show "usage up to" that time. Late usage can still adjust an older hour, so totals for recent hours may change slightly. Hourly rows do not include request ids, latency or stop reasons.
 
+### Usage history (deprecated)
+
+<Warning>
+These endpoints are deprecated and will be removed on or after December 28, 2026:
+
+- `GET /v1/organizations/{org_id}/usage/history`
+- `GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history`
+</Warning>
+
+Use these endpoints instead:
+
+- For usage and cost over time, use `GET /v1/organizations/{org_id}/usage/hourly`. To see a single key, pass its `api_key_id`.
+- For total spend and remaining credit, use `GET /v1/organizations/{org_id}/usage/balance`.
+- For the cost of individual recent requests, save the `inference-id` header from each inference response and send those ids to `POST /v1/billing/costs` with an API key, as described below.
+
+Hourly usage has no per-request rows, and an hour appears once it ended at least 2 hours ago.
+
 ### Cost of individual requests
 
 Every successful `/v1/chat/completions` and `/v1/messages` response, streaming or not, carries its billing request id in the `inference-id` header. Send up to 10,000 of these ids with an **API key** (not an access token) to get their costs:
