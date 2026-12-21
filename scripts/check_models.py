@@ -12,50 +12,93 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ROOT / "cloud/guides"
 API = "https://cloud-api.near.ai/v1"
 
+# A literal model field must be checked even when the provider is missing.
 MODEL = re.compile(
     r"""
     (?:
-        \b(?:model|model_id|goose_model|anthropic_model|titleModel|name)["']?\s*[:=]\s*(?:r\#)?
-      | \.id\s*==\s*                       # jq selection
-      | (?:--model|-m|add\s+model)\s+       # CLI or settings path
-      | ^\s*(?:-\s+|(?=\w)|(?="[^"]+":))   # list item, bare ID, or JSON key
-      | "whitelist":\s*\[
+        \b(?:model|model_id|goose_model|anthropic_model|titleModel)["']?\s*[:=]\s*(?:r\#)?
+      | \.id\s*==\s*
+      | (?:--model|add\s+model)\s+
     )
-    ["']?((?:[\w-]+/){1,2}[\w.-]+|claude-[\w.-]+)(?=["'\s,\]]|$)
+    (?:"([^"]+)"|'([^']+)'|([\w.-]+(?:/[\w.-]+)*)(?=["'\s,\]]|$))
     """,
     re.IGNORECASE | re.VERBOSE,
+)
+# Other settings can also contain display names, paths, or package names.
+CONFIG_ID = re.compile(
+    r"""(?:\bname["']?\s*:\s*|-m\s+|^\s*(?:-\s+|(?=\w)|(?="[^"]+":))|"whitelist":\s*\[)"""
+    r"""["']?((?:[\w-]+/){1,2}[\w.-]+)(?=["'\s,\]]|$)"""
 )
 INLINE_ID = re.compile(r"`((?:[\w-]+/){1,2}[\w.-]+)`")
 
 
-def canonical_id(value, messages=False):
-    """Strip only client prefixes, preserving the provider in a two-part ID."""
-    if messages and value.startswith("claude-"):
+def blocks(text):
+    """Yield each fenced example, settings table, or line of prose with its first line number."""
+    lines = text.splitlines()
+    note = False
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        i += 1
+        if line.startswith("```"):
+            language = line[3:].partition(" ")[0]
+            start = i
+            while i < len(lines) and not lines[i].lstrip().startswith("```"):
+                i += 1
+            yield start + 1, language, "\n".join(lines[start:i])
+            i += 1
+        elif line in ("<Note>", "</Note>"):
+            note = line == "<Note>"
+        elif not note and line.startswith("|"):
+            start = i - 1
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                i += 1
+            yield start + 1, "table", "\n".join(lines[start:i])
+        elif not note and "`" in line:
+            yield i, "prose", line
+
+
+def client_id(value, client):
+    """Only client-specific model fields can include a routing prefix."""
+    if client == "claude-code" and value.startswith("claude-"):
         return "anthropic/" + value
-    if value.count("/") == 2 and value.startswith(("nearai/", "openai/")):
-        return value.split("/", 1)[1]
+    if value.count("/") == 2:
+        if client in ("aider-zed", "litellm") and value.startswith("openai/"):
+            return value.split("/", 1)[1]
+        if client in ("opencode", "cline-roo-kilo") and value.startswith("nearai/"):
+            return value.split("/", 1)[1]
     return value
 
 
-def examples(text, messages=False, inline=False):
-    fenced = False
-    note = False
-    for number, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        elif fenced:
-            for value in MODEL.findall(line):
-                yield number, canonical_id(value, messages)
-        elif line.strip() in ("<Note>", "</Note>"):
-            note = line.strip() == "<Note>"
-        elif inline and not note:
-            for value in INLINE_ID.findall(line):
-                yield number, canonical_id(value)
+def block_models(language, block, client):
+    if language == "mermaid":
+        return
+    if re.search(r"^\s*curl\s", block, re.MULTILINE):
+        if client == "litellm" and API not in block:
+            return  # The local proxy uses its own alias.
+        client = "claude-code" if f"{API}/messages " in block else None
+    if client == "aider-zed" and '"available_models"' in block:
+        client = None  # Zed uses the gateway ID directly.
+
+    for offset, line in enumerate(block.splitlines()):
+        if language in ("prose", "table"):
+            if client:
+                for value in INLINE_ID.findall(line):
+                    yield offset, client_id(value, client)
+            continue
+
+        for match in MODEL.finditer(line):
+            value = next(group for group in match.groups() if group is not None)
+            yield offset, client_id(value, client)
+        for value in CONFIG_ID.findall(line):
+            yield offset, client_id(value, client)
 
 
 def quick_test(text):
     """Read the JSON from the gateway curl example without executing shell code."""
-    for block in re.findall(r"```bash\n(.*?)\n[ \t]*```", text, re.DOTALL):
+    for _, language, block in blocks(text):
+        if language != "bash":
+            continue
         for path in ("chat/completions", "responses", "messages"):
             if not block.startswith(f"curl {API}/{path} "):
                 continue
@@ -66,14 +109,23 @@ def quick_test(text):
     raise ValueError("missing gateway quick test")
 
 
-def check_metadata(text, model):
-    """Compare client settings to the quick test model, excluding reply budgets."""
-    limits = {
-        "context_length": (
-            r"max_input_tokens|contextLength|model_context_window|context|Context length|Context size"
-        ),
-        "max_output_length": r"max_output_tokens|output|Output limit|Maximum output tokens",
-    }
+def check_metadata(text, model, *, zed=False):
+    """Compare a single model's declared client settings with its catalog entry."""
+    if zed:
+        limits = {"context_length": "max_tokens"}
+        window = model["context_length"]
+        ceiling = min(window - 1, model.get("max_output_length") or window)
+        for budget in re.findall(r'"max_output_tokens"\s*:\s*(-?\d+)', text):
+            if not 0 < int(budget) <= ceiling:
+                raise ValueError(f"Zed max_output_tokens must be between 1 and {ceiling}")
+    else:
+        limits = {
+            "context_length": (
+                r"max_input_tokens|contextLength|model_context_window|context|Context length|Context size"
+            ),
+            "max_output_length": r"max_output_tokens|output|Output limit|Maximum output tokens",
+        }
+
     for field, names in limits.items():
         pattern = rf'^\s*(?:\| )?"?({names})"?\s*[:=|]\s*`?(\d+)'
         for setting, value in re.findall(pattern, text, re.MULTILINE):
@@ -91,6 +143,34 @@ def check_metadata(text, model):
         enabled = any(setting in text for setting in settings)
         if enabled and feature not in model.get("supported_features", []):
             raise ValueError(f"model does not list {feature} in supported_features")
+
+
+def check_examples(text, catalog, client=None):
+    checked = set()
+    errors = []
+    for start, language, block in blocks(text):
+        refs = list(block_models(language, block, client))
+        is_config = client and language in ("json", "yaml", "toml", "table")
+        lines = block.splitlines()
+        for index, (offset, model) in enumerate(refs):
+            checked.add(model)
+            if model not in catalog:
+                errors.append(f"{start + offset}: {model} is absent from /v1/models")
+                continue
+            if not is_config:
+                continue
+
+            # Each new model entry starts its own settings within a configuration.
+            zed = client == "aider-zed" and '"available_models"' in block
+            begin = offset if index else 0
+            end = refs[index + 1][0] if index + 1 < len(refs) else len(lines)
+            settings = "\n".join(lines[begin:end])
+
+            try:
+                check_metadata(settings, catalog[model], zed=zed)
+            except ValueError as error:
+                errors.append(f"{start + offset}: {model}: {error}")
+    return checked, errors
 
 
 def smoke_test(path, body, key):
@@ -131,23 +211,20 @@ def check(catalog, key=None):
     for file in sorted(files):
         text = file.read_text(encoding="utf-8")
         name = file.relative_to(ROOT)
-        for line, model in examples(
-            text, messages=file.name == "claude-code.mdx", inline=file in integrations
-        ):
-            checked.add(model)
-            if model not in catalog:
-                errors.append(f"{name}:{line}: {model} is absent from /v1/models")
+        client = file.stem if file in integrations else None
+        models, problems = check_examples(text, catalog, client)
+        checked.update(models)
+        errors.extend(f"{name}:{problem}" for problem in problems)
 
         if file in integrations:
             try:
                 path, body = quick_test(text)
                 model = body["model"]
                 if path == "messages":
-                    model = canonical_id(model, messages=True)
+                    model = client_id(model, "claude-code")
                 if model not in catalog:
                     raise ValueError(f"unlisted quick test model {model}")
                 tests.add((path, json.dumps(body, sort_keys=True)))
-                check_metadata(text, catalog[model])
             except (KeyError, ValueError, TypeError) as error:
                 errors.append(f"{name}: {error}")
 

@@ -95,7 +95,7 @@ Add this provider config to Zed's `settings.json`:
             "name": "z-ai/glm-5.3-flash",
             "display_name": "GLM 5.3 Flash",
             "max_tokens": 1048576,
-            "max_output_tokens": 1048576,
+            "max_output_tokens": 32768,
             "reasoning_effort": "medium"
           }
         ]
@@ -104,6 +104,8 @@ Add this provider config to Zed's `settings.json`:
   }
 }
 ```
+
+Set `max_tokens` to the model’s context window. Zed reserves `max_output_tokens` for the reply before calculating how much input it can keep. A reply budget of `32768` leaves room for conversation history and automatic context compaction.
 
 Set `reasoning_effort` to expose thinking options in Zed. See [Reasoning Models](/cloud/reasoning-models) for how GLM 5.3 Flash interprets each level. Zed enables tool calling by default for OpenAI-compatible models.
 
