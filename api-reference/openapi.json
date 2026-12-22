@@ -1509,7 +1509,7 @@
           "Attestation"
         ],
         "summary": "Get completion or Responses API signature",
-        "description": "Get a cryptographic signature for a chat completion or completed stateless\n`resp_*` response. Any valid API key can read a stored signature, whichever\norganization or workspace created it, so that third parties can verify a\nresponse; this includes signatures stored before owners were recorded.\nWhen no signature is stored for the ID but the calling key's own workspace\nhas a stream for that ID that ended with a client disconnect, the response\nis 200 with `error_code` `STREAM_DISCONNECTED`. Any other missing ID,\nincluding one whose disconnected stream belongs to another workspace, is\nreported as not found. The platform decides both from the caller's key;\nwhen it cannot answer, the response is a 5xx, never not found.",
+        "description": "Get a cryptographic signature for a chat completion or completed stateless\n`resp_*` response. Use an API key from the organization that created the\nresponse. Keys from other workspaces in that organization can also retrieve\nthe signature. A key from another organization cannot retrieve it.\n\nIf the caller's own workspace recorded a client disconnect and no signature\nis available, the response is HTTP 200 with `STREAM_DISCONNECTED`. A model\nwithout per-response signatures can return `SIGNATURE_UNSUPPORTED`.\nOther missing signatures return HTTP 404. Lookup failures return a 5xx.",
         "operationId": "get_signature",
         "parameters": [
           {
@@ -1546,7 +1546,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Signature retrieved (from any workspace), or `STREAM_DISCONNECTED` for the calling workspace's disconnected stream",
+            "description": "Signature for the calling organization, or a reason the signature is unavailable",
             "content": {
               "application/json": {
                 "schema": {

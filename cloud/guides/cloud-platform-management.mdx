@@ -271,20 +271,13 @@ curl -X DELETE https://cloud-platform.near.ai/v1/organizations/$ORG_ID/members/$
 
 ### Accept an invitation
 
-The invited user signs in and then either lists their pending invitations and accepts one by id:
+The invited user signs in, lists their pending invitations and accepts one by id:
 
 ```bash
 curl https://cloud-platform.near.ai/v1/users/me/invitations \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
 curl -X POST https://cloud-platform.near.ai/v1/users/me/invitations/$INVITATION_ID/accept \
-  -H "Authorization: Bearer $ACCESS_TOKEN"
-```
-
-or accepts with the token from the invitation email:
-
-```bash
-curl -X POST https://cloud-platform.near.ai/v1/invitations/$INVITATION_TOKEN/accept \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
@@ -331,6 +324,23 @@ Each row has:
 The response also has `organization_id`, `complete_until` and, when more rows follow, `next_cursor`. Pass `next_cursor` as `cursor` to get the next page; `limit` sets the page size (default 1000).
 
 Hours appear once they ended at least 2 hours ago. `complete_until` is the exclusive end of the hours the response can include, so you can show "usage up to" that time. Late usage can still adjust an older hour, so totals for recent hours may change slightly. Hourly rows do not include request ids, latency or stop reasons.
+
+### Usage history (deprecated)
+
+<Warning>
+These endpoints are deprecated and will be removed on or after December 28, 2026:
+
+- `GET /v1/organizations/{org_id}/usage/history`
+- `GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history`
+</Warning>
+
+Use these endpoints instead:
+
+- For usage and cost over time, use `GET /v1/organizations/{org_id}/usage/hourly` with a session access token. To see a single key, pass its `api_key_id`.
+- For total spend and remaining credit, use `GET /v1/organizations/{org_id}/usage/balance` with a session access token.
+- For the cost of individual recent requests, save the `inference-id` header from each inference response and send those ids to `POST /v1/billing/costs` with an API key, as described below.
+
+Hourly usage has no per-request rows, and an hour appears once it ended at least 2 hours ago. `POST /v1/billing/costs` returns only the cost of the ids you send, so it cannot list past requests. If you need per-request costs, start saving `inference-id` now.
 
 ### Cost of individual requests
 
