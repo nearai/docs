@@ -333,49 +333,7 @@ Response records expire 60 minutes after the full response is read, by default. 
 
 For streaming, read the body to EOF and close it before verifying. Chat and Responses streams can finish at normal EOF without `[DONE]` once the SDK has a valid response ID. Messages streams require `message_stop`.
 
-For custom policies and cache settings, see the [Go verification guide](https://github.com/nearai/inference-sdk/blob/main/go/docs/verification-guide.md).
-
-### Golden Measurements
-
-Pass a verifier to the client to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `Verify` to inspect a public model without sending a prompt.
-
-```go
-verifier, err := nearai.CreateDefaultGoldenMeasurementsVerifier()
-if err != nil {
-	return err
-}
-client, err := nearai.NewInferenceClient(nearai.InferenceOptions{
-	GoldenMeasurements: verifier,
-})
-if err != nil {
-	return err
-}
-defer client.Close()
-
-result, err := client.Verify(ctx, "deepseek-ai/DeepSeek-V4.1-Flash-1017")
-if err != nil {
-	return err
-}
-fmt.Println(result.GoldenMeasurements)
-```
-
-To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), pass `nearai.GoldenMeasurementsOptions{URL: url}` to the factory.
-
-If you already verified the Gateway and model reports, call `nearai.VerifyGoldenMeasurements(ctx, gateway, models, nil)`. For offline checks, use the original bytes of the catalog JSON, signature bundle, and required Compose files.
-
-```go
-catalog, err := nearai.NewGoldenMeasurementsCatalogFromSigned(catalogJSON, signatureBundle, composeFiles)
-if err != nil {
-	return err
-}
-summary, err := nearai.VerifyGoldenMeasurements(ctx, gateway, models, catalog)
-if err != nil {
-	return err
-}
-fmt.Println(summary)
-```
-
-Pass `verifier` as the last argument to reuse the client’s verifier or supply your own.
+To check a deployment without sending a prompt, call `client.Verify(ctx, model)`. For custom policies and cache settings, see the [Go verification guide](https://github.com/nearai/inference-sdk/blob/main/go/docs/verification-guide.md).
 
 ## OHTTP
 

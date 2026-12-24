@@ -72,7 +72,6 @@
                     "pages": [
                       "cloud/verification/cloud-api/gateway-attestation",
                       "cloud/verification/cloud-api/model-attestations",
-                      "cloud/verification/golden-measurements",
                       "cloud/verification/cloud-api/response-signatures",
                       "cloud/verification/cloud-api/tls",
                       "cloud/verification/cloud-api/image-provenance"

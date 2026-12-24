@@ -168,32 +168,6 @@ console.log(`Verified ${receipt.signatureKind} response.`);
   `verifyResponse()` is explicit. For a streaming completion, consume the entire stream first, then call it with the completion ID so the SDK can verify the exact response bytes.
 </Note>
 
-### Golden Measurements
-
-Set `goldenMeasurements: true` to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
-
-```javascript
-import { InferenceClient } from '@nearai/inference-sdk/node';
-
-const client = new InferenceClient({ goldenMeasurements: true });
-const result = await client.verify('deepseek-ai/DeepSeek-V4.1-Flash-1017');
-console.log(result.goldenMeasurements);
-```
-
-In a browser, use a CORS-enabled [catalog URL](/cloud/inference-sdk#golden-measurements) with `createDefaultGoldenMeasurementsVerifier({ url })` or supply a local catalog.
-
-If you already verified the Gateway and model reports, call `await verifyGoldenMeasurements({ gateway, models })`. For offline checks, use the original catalog JSON bytes (`Uint8Array`), signature bundle text (`string`), and required Compose file bytes (`Uint8Array[]`).
-
-```javascript
-import { GoldenMeasurementsCatalog, verifyGoldenMeasurements } from '@nearai/inference-sdk/node';
-
-const catalog = await GoldenMeasurementsCatalog.fromSigned(catalogJson, signatureBundle, composeFiles);
-const summary = await verifyGoldenMeasurements({ gateway, models, catalog });
-console.log(summary);
-```
-
-To share the catalog cache, pass the same verifier as `goldenMeasurements` on the client and `verifier` in the standalone call.
-
 ### Set a TCB policy
 
 By default, the SDK accepts the Intel TCB statuses `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised`. To require `UpToDate`, apply a policy to both the Gateway and model evidence:
