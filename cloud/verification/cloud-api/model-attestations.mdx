@@ -77,7 +77,7 @@ When `dstack_attestation` is absent, verify each standalone TDX quote as follows
    For an explicit ephemeral request, instead require the dedicated binding of mode, requested algorithm, full canonical public key, expected canonical model ID, and nonce. See [Ephemeral model reports](/cloud/verification/reference/quote-nonce-signer#ephemeral-model-reports). Do not choose the layout from unsigned metadata or accept default-mode evidence as a fallback.
 
 3. Replay `event_log` as described in [Replay the RTMR3 event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) and require the resulting RTMR3 to equal the RTMR3 in the verified quote.
-4. If `tcb_info` is JSON text, decode it to obtain `app_compose`. Hash the raw `app_compose` string without parsing or reserializing it. Require the quote's 48-byte MRCONFIGID to equal `01`, then that SHA-256 hash, then 15 zero bytes. See [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement).
+4. [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement) against the raw `info.tcb_info.app_compose` string. If `tcb_info` is JSON text, decode it first.
 5. When GPU evidence is present, follow [GPU evidence verification](/cloud/verification/reference/quote-nonce-signer#verify-gpu-evidence-when-present).
 6. Apply your own allowlist and provenance policy to the verified measurements.
 
