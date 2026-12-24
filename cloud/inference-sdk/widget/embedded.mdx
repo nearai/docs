@@ -138,7 +138,7 @@ import { showVerification } from './verification.js';
 const disconnect = showVerification(async () => reports);
 ```
 
-This example displays a snapshot. The viewer calls the callback when ready and whenever the user selects **Verify again**. For a live check, [verify and rebuild the reports inside the callback](#show-amd-and-intel-model-attestations). If verification throws, return a [failure report](#handle-verification-failures) so the viewer receives a result.
+This example displays a snapshot. Your message handler calls `getReports()` when the viewer is ready and whenever the user selects **Verify again**. For a live check, [verify and rebuild the reports inside the callback](#handle-verification-failures). If verification throws, return a failure report so the viewer receives a result.
 
 Call `disconnect()` before removing the iframe or changing the verification target, then reconnect with the callback for the new target. Pending results from the previous connection are ignored.
 
@@ -325,7 +325,7 @@ const disconnect = showVerification(async () => {
 });
 ```
 
-This example maps common rejections to `failed`. Use `unverifiable` when the check could not finish or the cause is unclear. For example, a quote verifier can report `verifier_error` after a network failure. The SDK can report `invalid_quote` as the reason for either an invalid AMD SEV-SNP report or a WebAssembly compilation failure. The example maps both cases to `unverifiable`. Treat both `failed` and `unverifiable` as unsuccessful.
+This example maps common rejections to `failed`. Use `unverifiable` when the check could not finish or the cause is unclear. For example, the SDK reports `quote.collateral_unavailable` if it cannot download a required certificate or revocation list from the AMD Key Distribution Service (KDS). The SDK can report `invalid_quote` as the reason for either an invalid AMD SEV-SNP report or a WebAssembly compilation failure. The example maps both cases to `unverifiable`. Treat both `failed` and `unverifiable` as unsuccessful.
 
 The example assumes a local deployment policy such as the [SNP measurement allowlist](/cloud/verification/reference/verification-policy#require-an-approved-snp-launch-measurement). If your callback can also throw when a service is unavailable, `provenance.verification_failed` alone cannot distinguish the two cases. Return `unverifiable` unless your application can identify an explicit rejection.
 

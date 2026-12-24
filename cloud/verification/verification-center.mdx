@@ -19,7 +19,7 @@ The page uses the NEAR AI inference SDK to check evidence for the following serv
 | **Gateway** | The NEAR AI Cloud gateway that receives requests. See [Gateway attestation](/cloud/verification/cloud-api/gateway-attestation). |
 | **Model** | The Trusted Execution Environment (TEE) that runs the model, including its GPUs. See [Model attestations](/cloud/verification/cloud-api/model-attestations). |
 
-For a model link, the page uses model metadata to determine whether it can check model evidence. If the metadata indicates that model attestation is unsupported, a successful Gateway check shows **Gateway verified** and explains that model execution is not attested. If the metadata request times out, the page shows **Unable to verify** even when the Gateway check succeeds.
+For a model link, the page uses model metadata to determine whether it can check model evidence. If the metadata indicates that model attestation is unsupported, a successful Gateway check shows **Gateway verified** and explains that model execution is not attested.
 
 ## Read the overall result
 
@@ -31,7 +31,7 @@ For a model link, look at the badge beside the model name. With a reply link, al
 | --- | --- |
 | **Verified** beside the model name | The Gateway and model hardware checks passed. The standalone page requires verified GPU evidence for each model report. |
 | **Verified** on the **Response** card | The receipt signature is valid and its signer matches verified evidence. **Signature scope** identifies the signer as **Model TEE** or **Cloud gateway**. |
-| **Gateway verified** | The hardware evidence covers only the Gateway. With a verified Gateway receipt, the **Response** card also identifies the Gateway as the signer. |
+| **Gateway verified** | A green badge means the page verified only the Gateway hardware. An amber badge means the Gateway passed but model verification failed or could not be completed. Open **Model Verification** to see why. With a verified Gateway receipt, the **Response** card also identifies the Gateway as the signer. |
 | **Response partially verified** | The Gateway signed the receipt. Open **Technical details** to see whether the signed text also identifies the model. |
 | **Unable to verify** | The page could not retrieve the evidence it needed or match the signer. See [Troubleshooting](#troubleshooting). |
 | **Verification needs attention** | A check failed or the verification link is invalid. Read the error for the affected check. |
@@ -53,7 +53,7 @@ When both services were checked, use the **Model Verification** and **Gateway Ve
 
 ### Signing identity
 
-Match the **Signing algorithm** and **Signing address** in the verified evidence to the signer in the [response receipt](#verify-a-reply). For Ed25519, the address is the public key. Model reports may also show a separate **Signing public key** field. Gateway reports omit this field.
+The hardware evidence binds the signing identity to the attested environment. Match the **Signing algorithm** and **Signing address** in the verified evidence to the signer in the [response receipt](#verify-a-reply). For Ed25519, the address is the public key. Model reports may also show a separate **Signing public key** field. Gateway reports omit this field.
 
 ### Evidence sections
 

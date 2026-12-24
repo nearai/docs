@@ -20,7 +20,7 @@ Configure separate image policies for the Gateway and each supported model deplo
 
 ## Use the SDK
 
-Call the helper from a deployment callback. The SDK verifies the CPU attestation and its binding to the configuration before invoking the callback. In the JavaScript SDK, model GPU verification runs in parallel and may still be in progress when the callback runs.
+Call the helper from a deployment callback. The SDK verifies the CPU attestation and its binding to the configuration before invoking the callback.
 
 - For Gateway images, use `gatewayVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
 - For AMD SEV-SNP or Intel TDX model images declared directly in `app_compose`, use `modelVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
