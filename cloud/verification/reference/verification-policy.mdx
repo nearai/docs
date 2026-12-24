@@ -13,7 +13,7 @@ Start with [Verify with the SDK](/cloud/verification/verify-with-sdk) for a comp
 | --- | --- | --- |
 | Intel TDX quote and bindings | Verify quote authenticity, nonce and signer bindings, and deployment measurements; reject debug-enabled quotes | Choose accepted TCB statuses. The defaults accept `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised` |
 | GPU evidence in a supported model report | Verify it when present | Require GPU evidence if its absence must reject the model |
-| Deployment measurements | Verify their binding to the quote | Compare them with your approved-deployment allowlist |
+| Deployment measurements | Verify their binding to the quote | Use your own allowlist or check against NEAR AI’s signed catalog with [Golden Measurements](/cloud/verification/golden-measurements) |
 | Image provenance | No image-build policy is enabled automatically | Configure the required repositories, workflows, and revisions using [provenance helpers](/cloud/verification/cloud-api/image-provenance) |
 | Gateway TLS binding | Enabled by default in the Node-specific, Python, Rust, and Go clients; unavailable through browser Fetch | Choose a runtime and transport that can observe the peer certificate when this property is required |
 | Attestation reuse | Reuse successful verification for 60 minutes | Set the cache lifetime to `0` to verify before every request |

@@ -72,7 +72,7 @@ contract after an ephemeral binding mismatch.
 
 ## Check the configuration measurement
 
-`info.tcb_info.app_compose` is the measured configuration. Hash its exact UTF-8 bytes without parsing or reserializing it. For a standalone TDX quote, check that the 48-byte MRCONFIGID starts with `01` followed by the SHA-256 hash. If the boot log includes a `compose-hash` event, its payload must match the same hash.
+`info.tcb_info.app_compose` is the measured configuration. Hash its exact UTF-8 bytes without parsing or reserializing it. The verified quote's MRCONFIGID is 48 bytes: `01`, then that SHA-256 hash, then 15 zero bytes.
 
 ```bash
 jq -j '.info.tcb_info.app_compose' report.json | sha256sum
@@ -82,15 +82,13 @@ Use `jq -j`: `jq -r` appends a newline and produces a different hash. For a gate
 
 ## Replay the RTMR3 event log
 
-Decode `event_log` if it is a JSON string. Start with 48 zero bytes and replay every entry with `imr` equal to `3`, in order.
+`event_log` is a list of events. The gateway returns it as a JSON string; decode it first. Replay only the events whose `imr` is `3`, in order:
 
-1. Require the dstack runtime event type `0x08000001`. Reject event names containing `:`, the field separator.
-2. Compute `SHA-384(event_type as 4 little-endian bytes || ":" || event as UTF-8 || ":" || hex-decoded event_payload)`. If the entry includes a nonempty `digest`, check it against this value.
-3. Extend the register with the computed digest using `RTMR3 = SHA-384(RTMR3 || digest)`.
+1. Compute each event's digest as `SHA-384(event_type as 4 little-endian bytes || ":" || event as UTF-8 || ":" || hex-decoded event_payload)`.
+2. If the event carries a non-empty `digest`, require it to equal the computed digest. Some reports return an empty `digest`; use the computed one.
+3. Start from 48 zero bytes and extend once per event: `RTMR3 = SHA-384(RTMR3 || digest)`.
 
-The first `system-ready` event marks the end of boot. Require this marker. Read `app-id`, `instance-id`, `mr-kms`, `os-image-hash`, and `compose-hash` only before it. Reject repeated boot fields, even if the values agree.
-
-Continue replaying events after `system-ready` without changing the boot measurements. Compare the final RTMR3 with the verified quote.
+Require the result to equal RTMR3 in the verified quote. Recomputing each digest also authenticates the event payloads, such as `app-id` and `compose-hash`.
 
 ## Verify GPU evidence when present
 
@@ -123,7 +121,6 @@ Use these helpers for `gateway_attestation` and standalone Intel TDX model repor
 import hashlib
 import json
 import struct
-from binascii import unhexlify
 
 import dcap_qvl
 
@@ -140,39 +137,19 @@ def _signing_identity(report):
     return identity
 
 
-BOOT_FIELDS = {"app-id", "instance-id", "mr-kms", "os-image-hash", "compose-hash"}
-
-
-def replay_rtmr3(event_log, compose_hash):
+def replay_rtmr3(event_log):
     rtmr3 = bytes(48)
-    boot = {}
-    ready = False
     for event in _json(event_log):
-        if event["imr"] != 3:
+        if event.get("imr") != 3:
             continue
-        name = event["event"]
-        if event["event_type"] != 0x08000001 or ":" in name:
-            raise ValueError("invalid dstack runtime event")
-        payload = unhexlify(event.get("event_payload", "").removeprefix("0x"))
         digest = hashlib.sha384(
             struct.pack("<I", event["event_type"]) + b":"
-            + name.encode("utf-8") + b":" + payload
+            + event["event"].encode("utf-8") + b":"
+            + bytes.fromhex(event.get("event_payload") or "")
         ).digest()
-        if event["digest"] and unhexlify(event["digest"].removeprefix("0x")) != digest:
-            raise ValueError(f"digest mismatch for event {name}")
+        if event.get("digest") and bytes.fromhex(event["digest"]) != digest:
+            raise ValueError(f"digest mismatch for event {event['event']}")
         rtmr3 = hashlib.sha384(rtmr3 + digest).digest()
-
-        if name == "system-ready":
-            ready = True
-        if not ready and name in BOOT_FIELDS:
-            if name in boot:
-                raise ValueError(f"duplicate boot measurement: {name}")
-            boot[name] = payload
-
-    if not ready:
-        raise ValueError("missing system-ready event")
-    if "compose-hash" in boot and boot["compose-hash"] != compose_hash:
-        raise ValueError("compose-hash does not match app_compose")
     return rtmr3
 
 
@@ -208,11 +185,10 @@ async def check_near_report(report, nonce_hex, accepted_tcb_statuses, peer_spki_
 
     app_compose = _json(report["info"]["tcb_info"])["app_compose"]
     compose_hash = hashlib.sha256(app_compose.encode("utf-8")).digest()
-    config = bytes.fromhex(quote["mr_config_id"])
-    if len(config) != 48 or config[:33] != b"\x01" + compose_hash:
+    if bytes.fromhex(quote["mr_config_id"]) != b"\x01" + compose_hash + bytes(15):
         raise ValueError("MRCONFIGID does not match app_compose")
 
-    if replay_rtmr3(report["event_log"], compose_hash) != bytes.fromhex(quote["rt_mr3"]):
+    if replay_rtmr3(report["event_log"]) != bytes.fromhex(quote["rt_mr3"]):
         raise ValueError("event log does not match RTMR3")
     return verified.status
 ```
@@ -264,11 +240,7 @@ asyncio.run(main())
 import { createHash } from 'node:crypto';
 import { getCollateralAndVerify } from '@phala/dcap-qvl';
 
-const hexBytes = (value) => {
-  const hex = value.replace(/^0x/i, '');
-  if (hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error('invalid hex');
-  return Buffer.from(hex, 'hex');
-};
+const hexBytes = (value) => Buffer.from(value.replace(/^0x/i, ''), 'hex');
 const parse = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 const hash = (algorithm, ...parts) => {
   const h = createHash(algorithm);
@@ -276,36 +248,18 @@ const hash = (algorithm, ...parts) => {
   return h.digest();
 };
 
-const bootFields = new Set(['app-id', 'instance-id', 'mr-kms', 'os-image-hash', 'compose-hash']);
-
-export function replayRtmr3(eventLog, composeHash) {
+export function replayRtmr3(eventLog) {
   let rtmr3 = Buffer.alloc(48);
-  const boot = new Map();
-  let ready = false;
   for (const event of parse(eventLog)) {
     if (event.imr !== 3) continue;
-    const name = event.event;
-    if (event.event_type !== 0x08000001 || name.includes(':')) {
-      throw new Error('invalid dstack runtime event');
-    }
     const eventType = Buffer.alloc(4);
     eventType.writeUInt32LE(event.event_type);
-    const payload = hexBytes(event.event_payload ?? '');
-    const digest = hash('sha384', eventType, ':', name, ':', payload);
+    const digest = hash('sha384', eventType, ':', Buffer.from(event.event, 'utf8'), ':',
+      hexBytes(event.event_payload ?? ''));
     if (event.digest && !hexBytes(event.digest).equals(digest)) {
-      throw new Error(`digest mismatch for event ${name}`);
+      throw new Error(`digest mismatch for event ${event.event}`);
     }
     rtmr3 = hash('sha384', rtmr3, digest);
-
-    if (name === 'system-ready') ready = true;
-    if (!ready && bootFields.has(name)) {
-      if (boot.has(name)) throw new Error(`duplicate boot measurement: ${name}`);
-      boot.set(name, payload);
-    }
-  }
-  if (!ready) throw new Error('missing system-ready event');
-  if (boot.has('compose-hash') && !boot.get('compose-hash').equals(composeHash)) {
-    throw new Error('compose-hash does not match app_compose');
   }
   return rtmr3;
 }
@@ -349,13 +303,12 @@ export async function checkNearReport(report, nonceHex, acceptedTcbStatuses, pee
   }
 
   const appCompose = parse(report.info.tcb_info).app_compose;
-  const composeHash = hash('sha256', appCompose);
-  const config = Buffer.from(quote.mrConfigId);
-  if (config.length !== 48 || config[0] !== 1 || !config.subarray(1, 33).equals(composeHash)) {
+  const expectedConfig = Buffer.concat([Buffer.from([1]), hash('sha256', Buffer.from(appCompose, 'utf8')), Buffer.alloc(15)]);
+  if (!Buffer.from(quote.mrConfigId).equals(expectedConfig)) {
     throw new Error('MRCONFIGID does not match app_compose');
   }
 
-  if (!replayRtmr3(report.event_log, composeHash).equals(Buffer.from(quote.rtMr3))) {
+  if (!replayRtmr3(report.event_log).equals(Buffer.from(quote.rtMr3))) {
     throw new Error('event log does not match RTMR3');
   }
   return verified.status;

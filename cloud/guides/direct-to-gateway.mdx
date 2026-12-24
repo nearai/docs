@@ -1,11 +1,12 @@
 ---
 title: "Move from Direct to Gateway"
 sidebarTitle: "Direct to Gateway"
-description: "Move an existing Direct integration to the NEAR AI Cloud Gateway."
+description: "Migrate your Direct endpoint integration before support ends on December 18, 2026."
 icon: "arrow-right-left"
 ---
 
-The Gateway uses a single API endpoint. Select the model in each request instead of using a model-specific URL.
+Direct endpoints are deprecated. Support ends on **December 18, 2026**. Migrate
+your application to the NEAR AI Cloud Gateway before this date.
 
 ## Update your integration
 
@@ -17,7 +18,8 @@ For a complete request example, see the [Quickstart](/cloud/quickstart).
 
 ## If you use the Inference SDK
 
-The SDK no longer includes the experimental Direct client. Replace it with `InferenceClient` and use the Gateway base URL. Follow the guide for your language.
+Replace the experimental Direct Client with `InferenceClient` and use the
+Gateway base URL. Follow the guide for your language:
 
 - [JavaScript / TypeScript](/cloud/inference-sdk/javascript)
 - [Python](/cloud/inference-sdk/python)
