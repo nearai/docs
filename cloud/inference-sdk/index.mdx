@@ -8,7 +8,7 @@ Use the NEAR AI Inference SDK to call models, verify attestation evidence, and c
 
 <CardGroup cols={2}>
   <Card title="JavaScript" icon="/images/icons/languages/javascript.svg" href="/cloud/inference-sdk/javascript">
-    Requires Node.js 24.22.1 or later.
+    Use a browser or Node.js 24.22.1 or later.
   </Card>
   <Card title="Python" icon="/images/icons/languages/python.svg" href="/cloud/inference-sdk/python">
     Requires Python 3.12 or later.
@@ -17,7 +17,7 @@ Use the NEAR AI Inference SDK to call models, verify attestation evidence, and c
     Use Rust stable and Cargo.
   </Card>
   <Card title="Go" icon="/images/icons/languages/go.svg" href="/cloud/inference-sdk/go">
-    Requires Go 1.27.0 or later.
+    Requires Go 1.27.3 or later.
   </Card>
 </CardGroup>
 
@@ -58,15 +58,19 @@ Choose the API listed on your model's page in the [model catalog](/cloud/models)
 
 ## E2EE
 
-End-to-end encryption (E2EE) is off by default. Enable it for Chat Completions with a supported NEAR TEE model. Starting in SDK `0.4.0` (Go `go/v0.4.0`), enabling E2EE selects whole-body padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) by default; callers targeting a v3-only endpoint must explicitly select field-level [E2EE protocol v3](/cloud/guides/e2ee-chat-completions#encryption-protocol) via `e2eeVersion: 3` (JavaScript), `e2ee_version=3` (Python), `E2EEVersion: nearai.E2EEVersion3` (Go), or `e2ee_version: E2eeVersion::V3` (Rust). Manual v4 request/response helpers are also exported for `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations` (plus `/v1/completions` on direct proxy connections).
+End-to-end encryption (E2EE) is off by default. Enable it for Chat Completions with a supported NEAR TEE model. Starting in SDK `0.4.0` (Go `go/v0.4.0`), enabling E2EE selects whole-body padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) by default; callers targeting a v3-only endpoint must explicitly select field-level [E2EE protocol v3](/cloud/guides/e2ee-chat-completions#encryption-protocol) via `e2eeVersion: 3` (JavaScript), `e2ee_version=3` (Python), `E2EEVersion: nearai.E2EEVersion3` (Go), or `e2ee_version: E2eeVersion::V3` (Rust). Manual v4 request/response helpers are also exported for `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations`.
 
 Starting in SDK `0.5.0`, you can opt in to [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys) for Gateway Chat Completions with E2EE v4. The SDK checks the response signature against the model key it selected before sending the request.
+
+### Post-quantum inference
+
+Select `ml-dsa-65` or `ml-dsa-87` on the same `InferenceClient`. With E2EE v4, the SDK automatically selects an ephemeral model key and encrypts the request with X-Wing. With E2EE off, it verifies the Gateway alone. See [supported endpoints](/cloud/guides/post-quantum-cryptography#supported-endpoints) and [examples in all four languages](/cloud/guides/post-quantum-cryptography#sdk-quick-start).
 
 ## Verification
 
 Follow [Verify with the SDK](/cloud/verification/verify-with-sdk) for a complete request-to-verification walkthrough and an explanation of its results.
 
-The SDK verifies Gateway attestation before sending a request and model attestation where supported. After receiving the answer, call `verifyResponse()` or your language's equivalent before using the output. For streaming, consume the entire stream first.
+The SDK verifies the Gateway before sending credentials. For model-signed responses it also verifies model evidence before sending the prompt. After receiving the answer, call `verifyResponse()` or your language's equivalent before using the output. For streaming, consume the entire stream first.
 
 | API | ID to verify |
 | --- | --- |
@@ -81,10 +85,10 @@ After successful verification, the client releases its copies of the request and
 
 Check the returned signature kind:
 
-- `provider_tee`: the signer selected before the request signed the request and response bytes. The result includes every verified model report that matches that signer.
+- `provider_tee`: the signer selected before the request signed the request and response bytes. ML-DSA returns the selected model report. Ed25519 and ECDSA return all verified reports matching that signer.
 - `gateway`: the verified Gateway signed those bytes.
 
-Responses and Messages use Gateway signatures. See [Verification](/cloud/verification) for custom policies and evidence requirements.
+For ML-DSA on other endpoints, see [which ID to verify](/cloud/guides/post-quantum-cryptography#verify-the-completed-response). Responses and Messages use Gateway signatures. See [Verification](/cloud/verification) for custom policies and evidence requirements.
 
 ### AMD SEV-SNP model verification
 

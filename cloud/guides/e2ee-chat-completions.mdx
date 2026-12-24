@@ -72,11 +72,10 @@ The ECDH key derivation, reply public key in the associated data (AAD), and expl
 
 In v4, the outer HTTP JSON body is restricted to a strict allowlist (unknown top-level keys return `400 Bad Request`):
 
-| Endpoints | Scope | Allowed outer JSON keys |
-| --- | --- | --- |
-| `/v1/chat/completions` | Gateway & direct proxy | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
-| `/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations` | Gateway & direct proxy | `model` (required string), `encrypted_request` (required hex string) |
-| `/v1/completions` | Direct proxy only | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
+| Gateway endpoints | Allowed outer JSON keys |
+| --- | --- |
+| `/v1/chat/completions` | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
+| `/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations` | `model` (required string), `encrypted_request` (required hex string) |
 
 The plaintext inside `encrypted_request` is a binary frame zero-padded to its exact canonical Padme bucket (minimum 256-byte block, aligned to 256 bytes):
 
@@ -215,8 +214,9 @@ mismatches without falling back to default-mode evidence. It pins that verified
 public key for encryption and model-signed receipt verification.
 
 Ephemeral sessions use the configured attestation TTL (one hour by default).
-The SDK checks each candidate independently and randomly selects one
-verified key for the session. A malformed response envelope or a response
+For Ed25519 and ECDSA, the SDK checks candidates independently and randomly selects a verified key.
+For [ML-DSA](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection), it selects the first eligible candidate that passes verification.
+A malformed response envelope or a response
 without any eligible keys stops the request before inference.
 
 A stale-key response or a 429/503 response with
@@ -620,7 +620,7 @@ The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signatur
 
 | Gateway endpoint | Ed25519 or ECDSA receipt | [ML-DSA-65 or ML-DSA-87](/cloud/guides/post-quantum-cryptography) receipt |
 | --- | --- | --- |
-| `POST /v1/chat/completions` (JSON or SSE) | Yes | Yes |
+| `POST /v1/chat/completions` (streaming and non-streaming) | Yes | Yes |
 | `POST /v1/embeddings` | No | Yes |
 | `POST /v1/rerank` | No | Yes |
 | `POST /v1/score` | No | Yes |
@@ -632,7 +632,7 @@ For **ML-DSA**, the SDK selects an ephemeral model key on all five endpoints. Se
 
 - **Rerank** sorts results by descending `relevance_score` and applies `top_n` and `return_documents: false` inside the TEE before encryption.
 - **Image Generations** requires `response_format: "b64_json"`. The image count appears in plaintext `usage.images` while image bytes stay inside `encrypted_response`.
-- **Direct proxy only**: `POST /v1/completions` (JSON and SSE streaming); the gateway rejects E2EE headers on `/v1/completions`.
+- **Text Completions** supports [ML-DSA Gateway receipts](/cloud/guides/post-quantum-cryptography#supported-endpoints) with E2EE off. The Gateway rejects E2EE headers on `/v1/completions`.
 - **Server-side web search**: `web_context_search` is supported under E2EE v4 on streaming chat requests (`stream: true` with absent `n` or exact integer `n: 1`) because the full `tools` array is authenticated inside `encrypted_request`. Derived search queries generated inside the model TEE are sent to the configured external search provider. `web_context_search` remains disabled under legacy field-level E2EE (v1-v3).
 - **Unsupported under v4**: Multipart uploads (`/v1/images/edits`, `/v1/audio/transcriptions`), `/v1/responses`, and auto-redaction (`X-Auto-Redact` header or inner `auto_redact: true`) return `400 Bad Request`. Model aliases return `400 Bad Request` on `/v1/chat/completions` and `404 Not Found` on exact-name endpoints (`/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations`). Both the Gateway and the model endpoint must support E2EE protocol v4.
 

@@ -110,6 +110,19 @@ The Gateway signs a compact UTF-8 JSON array in this order. The two body hashes 
 
 ML-DSA authenticates the Gateway receipt. TLS key exchange, certificates and hardware attestation have separate cryptographic requirements.
 
+## Encrypted model receipts
+
+For ML-DSA with E2EE v4, use the X-Wing and signing public keys from the same verified model report. If you prepare the request yourself, save the endpoint path and 16-byte request nonce before decrypting the response. Pass them to the verifier with the model attestation, signature and exact encrypted request and response bytes.
+
+| SDK | Prepare the v4 request | Verify the model receipt |
+| --- | --- | --- |
+| JavaScript | `prepareE2eeV4Request` with an `E2eeModelKey` containing `publicKey` and `encryptionPublicKey` | Pass `endpointPath` and `requestNonce` to `verifyModelResponse`. |
+| Python | `prepare_e2ee_v4_request` with an `E2eeModelKey` containing `public_key` and `encryption_public_key` | Pass `endpoint_path` and `request_nonce` as keyword arguments to `verify_model_response`. |
+| Go | `PrepareE2EEV4Request` with `E2EEModelKeys` containing `E2EEModelKey` and `EncryptionPublicKey` | Pass `prepared.ResponseContext()` as the fifth argument to `VerifyModelResponse`. |
+| Rust | `prepare_e2ee_v4_request` with a pair of `&E2eeModelKey` and the X-Wing public key as `&str` | Get `(path, nonce)` from `prepared.response_context()` and pass `(&signature, path, &nonce)` as the third argument to `verify_model_response`. |
+
+The 32-byte attestation challenge and the 16-byte request nonce serve different purposes. Use the nonce from the prepared request. See the [wire format and verification steps](/cloud/guides/post-quantum-cryptography#protocol-reference-for-manual-clients).
+
 ## Classical signatures
 
 For `ecdsa`, recover the Ethereum EIP-191 signer from `text` and `signature`, then compare it with `signing_address`. For `ed25519`, verify the UTF-8 bytes of `text` using `signing_address` as the public key. Reject unsupported algorithms.
