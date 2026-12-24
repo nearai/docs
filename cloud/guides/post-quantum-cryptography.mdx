@@ -172,9 +172,8 @@ Ordinary rate limits and unclassified 429 or 503 responses keep the current key.
 
 ## Limitations
 
-- The model processes the prompt in plaintext inside the TEE. The Gateway still sees request metadata such as the model name.
-- Model E2EE does not provide session-level forward secrecy. A later compromise of the model's decryption key could expose requests recorded during that key's lifetime.
-- ML-DSA receipts do not upgrade the hardware attestation chain, certificate signatures or API key authentication. The SDK does not support ML-DSA with OHTTP or System One.
+- Post-quantum encryption and response signatures do not extend to hardware attestation, TLS certificate signatures, or API key authentication.
+- The SDK does not currently support ML-DSA with OHTTP or System One.
 
 ## Protocol reference for manual clients
 
