@@ -66,13 +66,12 @@ Both directions reject non-contributory (all-zero) X25519 shared secrets before 
 
 ### Version 4 Wire Format
 
-In v4, the outer HTTP JSON body is restricted to a strict allowlist (unknown top-level keys return `400 Bad Request`):
+The Gateway returns `400 Bad Request` for v4 requests with unknown top-level JSON keys.
 
-| Endpoints | Scope | Allowed outer JSON keys |
-| --- | --- | --- |
-| `/v1/chat/completions` | Gateway & direct proxy | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
-| `/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations` | Gateway & direct proxy | `model` (required string), `encrypted_request` (required hex string) |
-| `/v1/completions` | Direct proxy only | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
+| Gateway endpoints | Allowed outer JSON keys |
+| --- | --- |
+| `/v1/chat/completions` | `model` (required string), `encrypted_request` (required hex string), `stream` (optional boolean, default `false`) |
+| `/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations` | `model` (required string), `encrypted_request` (required hex string) |
 
 The plaintext inside `encrypted_request` is a binary frame zero-padded to its exact canonical Padme bucket (minimum 256-byte block, aligned to 256 bytes):
 
@@ -606,7 +605,6 @@ For streaming SSE responses (`stream: true`), each `encrypted_event` uses `frame
 Because v4 encrypts the full inner JSON request body, tool definitions (`tools`), `tool_choice`, tool call names and arguments, `response_format`, system prompts, `logprobs`, and sampling parameters are protected automatically without per-field labels or `X-Encrypt-All-Fields`.
 
 - **Gateway endpoints**: `POST /v1/chat/completions` (JSON and SSE streaming), `POST /v1/embeddings`, `POST /v1/rerank` (results sorted descending by `relevance_score`, with `top_n` and `return_documents: false` applied inside the TEE before encryption), `POST /v1/score`, and `POST /v1/images/generations` (requires `response_format: "b64_json"`; image count is reported in plaintext `usage.images` while image bytes stay inside `encrypted_response`). Use `prepareE2eeV4Request` (JS), `prepare_e2ee_v4_request` (Python/Rust), or `PrepareE2EEV4Request` (Go) for non-chat endpoints. Gateway-stored `provider_tee` receipts (`GET /v1/signature/{id}`) are available for `/v1/chat/completions` and `/v1/images/generations`; `/v1/embeddings`, `/v1/rerank`, and `/v1/score` support v4 encryption but do not store gateway-retrievable receipts.
-- **Direct proxy only**: `POST /v1/completions` (JSON and SSE streaming); the gateway rejects E2EE headers on `/v1/completions`.
 - **Server-side web search**: `web_context_search` is supported under E2EE v4 on streaming chat requests (`stream: true` with absent `n` or exact integer `n: 1`) because the full `tools` array is authenticated inside `encrypted_request`. Derived search queries generated inside the model TEE are sent to the configured external search provider. `web_context_search` remains disabled under legacy field-level E2EE (v1-v3).
 - **Unsupported under v4**: Multipart uploads (`/v1/images/edits`, `/v1/audio/transcriptions`), `/v1/responses`, and auto-redaction (`X-Auto-Redact` header or inner `auto_redact: true`) return `400 Bad Request`. Model aliases return `400 Bad Request` on `/v1/chat/completions` and `404 Not Found` on exact-name endpoints (`/v1/embeddings`, `/v1/rerank`, `/v1/score`, `/v1/images/generations`). Both the Gateway and the model endpoint must support E2EE protocol v4.
 
