@@ -21,7 +21,7 @@ With E2EE enabled, your requests are encrypted client-side using the model's pub
 
 ### Via Gateway
 
-This diagram shows the classical v4 flow. For X-Wing and ML-DSA, see [Post-quantum profiles](#post-quantum-profiles).
+This diagram shows the classical v4 flow. For X-Wing and ML-DSA, see [Post-quantum profiles](/cloud/guides/post-quantum-cryptography).
 
 ```mermaid
 sequenceDiagram
@@ -57,7 +57,7 @@ NEAR AI Cloud supports two authenticated E2EE protocol versions for both Ed25519
 - **Version 4 (`X-Encryption-Version: 4`, default in SDK `0.4.0+`)**: Wraps the entire request JSON body in a single Padme-padded `encrypted_request` envelope, rejects unknown outer fields, enforces `+/- 300 s` timestamp freshness and replay deduplication, derives a per-execution symmetric response key from the request ECDH shared secret and a fresh 16-byte `response_salt`, encrypts whole JSON responses into `encrypted_response` and whole SSE chunks into `encrypted_event`, and authenticates terminal SSE state with `encrypted_end` or `encrypted_abort` before `data: [DONE]`.
 - **Version 3 (`X-Encryption-Version: 3`, legacy opt-in)**: Encrypts individual request and response fields: request fields use per-field AAD bound to the reply public key, while responses are encrypted to the reply public key with empty AAD. Legacy v3 remains supported for v3-only endpoints and pre-`0.4.0` SDK releases.
 
-Both versions support the following classical suites. The [post-quantum profiles](#post-quantum-profiles) use v4 only.
+Both versions support the following classical suites. The [post-quantum profiles](/cloud/guides/post-quantum-cryptography) use v4 only.
 
 | Signing algorithm | Suite ID | Canonical reply public key used in AAD | Key exchange and AEAD |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ Both directions reject non-contributory (all-zero) X25519 shared secrets before 
 
 ### Version 4 Wire Format
 
-The ECDH key derivation, reply public key in the associated data (AAD), and explicit response nonce below apply to Ed25519 and ECDSA. The [post-quantum profiles](#post-quantum-profiles) use the same v4 frames with different key derivation, AAD and wire encoding.
+The ECDH key derivation, reply public key in the associated data (AAD), and explicit response nonce below apply to Ed25519 and ECDSA. The [post-quantum profiles](/cloud/guides/post-quantum-cryptography#protocol-reference-for-manual-clients) use the same v4 frames with different key derivation, AAD and wire encoding.
 
 In v4, the outer HTTP JSON body is restricted to a strict allowlist (unknown top-level keys return `400 Bad Request`):
 
@@ -263,165 +263,10 @@ To implement the protocol directly, see the [ephemeral model key wire contract](
 
 ### Post-quantum profiles
 
-<Note>
-  Select an ML-DSA signing algorithm explicitly. Enabling E2EE or choosing
-  ephemeral keys alone keeps the classical default used in the
-  [step-by-step guide](#step-by-step-guide).
-</Note>
-
-For a compatible model, select one profile for the entire request. Both use
-X-Wing (X25519 and ML-KEM-768) with HPKE Base, HKDF-SHA256 and AES-256-GCM.
-The KEM identifier is `0x647a` from [draft-ietf-hpke-pq-03](https://www.ietf.org/archive/id/draft-ietf-hpke-pq-03.html).
-The model signs the receipt once with the selected ML-DSA key.
-
-| `signing_algo` | Encryption public key | Signing public key | Signature |
-| --- | --- | --- | --- |
-| `ml-dsa-65` | 1,216 bytes | 1,952 bytes | 3,309 bytes |
-| `ml-dsa-87` | 1,216 bytes | 2,592 bytes | 4,627 bytes |
-
-Sizes refer to decoded bytes. Neither profile is the default.
-
-1. **Verify the model before sending input.** Request ephemeral attestation
-   for the exact model with a fresh 32-byte nonce and your chosen
-   `signing_algo`. Verify the quote and workload policy. Check that its
-   64-byte `report_data` matches the SHA-512 commitment to the profile,
-   `encryption_public_key`, `signing_public_key`, model and your nonce.
-   Use the wire format with no model TLS fingerprint for Gateway requests.
-   Keep the original signing key for verification.
-2. **Encrypt the request.** Use the verified X-Wing public key. Keep
-   `X-Encryption-Version` at `4`, set `X-Key-Mode` to `ephemeral` and
-   set `X-Signing-Algo` to the same profile. For these profiles,
-   `X-Model-Pub-Key` carries a routing identifier derived from both keys
-   and the model. Omit `X-Client-Pub-Key`. The client and model derive the
-   response key from the same HPKE context that protects the request.
-   If the endpoint rejects the profile, stop without switching algorithms.
-3. **Verify the completed response.** For streaming, require the authenticated
-   end frame and the final stream marker. Use the first nonblank `id` in the
-   decrypted response for `GET /v1/signature/{id}` with the same `signing_algo`.
-   Compare the signed request ID with the lowercase hex encoding of the
-   16-byte request nonce from the v4 frame. The 32-byte challenge from step 1
-   is used only for attestation. Check the endpoint, model, streaming mode,
-   key binding and SHA-512 digests of the exact encrypted request and response
-   bytes. Verify the signed text with the original ML-DSA public key.
-   A missing or invalid receipt leaves the result unverified.
-
-For a manual implementation, follow the [post-quantum wire format and routing identifier derivation](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#post-quantum-ephemeral-model-keys).
-The routing header is the lowercase hex encoding of the suite byte (`0x03` for
-ML-DSA-65 or `0x04` for ML-DSA-87) followed by the 64-byte SHA-512 bundle
-derived from the profile, both decoded public keys and the length-prefixed
-model ID. In both v4 AADs, keep the suite byte and replace the classical
-reply public key with the raw bundle.
-
-The HPKE context supplies the response key and base nonce. The frame
-sequence determines the per-frame nonce. Each response blob encodes
-`response_salt_16 || ciphertext || tag_16` in hex. There is no nonce field.
-
-The Gateway supports Chat Completions (JSON and streaming), embeddings,
-reranking, scoring and image generation with compatible models.
-
-Configure the Gateway `InferenceClient` with E2EE v4 and an explicit signing
-algorithm. Both ML-DSA profiles use X-Wing and select an ephemeral model key
-automatically. Enabling E2EE alone keeps the classical default. Install the
-`pq` extra for Python.
-
-Use your existing client settings and chat inputs. These examples show a
-non-streaming request and the separate verification step.
-
-<CodeGroup>
-```typescript JavaScript
-const client = new InferenceClient({
-  ...options,
-  e2ee: true,
-  signingAlgo: 'ml-dsa-65',
-});
-
-const completion = await client.chat.completions.create({ model, messages });
-await client.verifyResponse(completion.id);
-```
-
-```python Python
-async with InferenceClient(
-    api_key, e2ee=True, signing_algo='ml-dsa-87'
-) as client:
-    completion = await client.chat.completions.create(model=model, messages=messages)
-    await client.verify_response(completion.id)
-```
-
-```go Go
-options.E2EE = true
-options.SigningAlgo = nearai.MLDSA65
-client, err := nearai.NewInferenceClient(options)
-if err != nil {
-    return err
-}
-defer client.Close()
-
-completion, err := client.Chat.Completions.New(ctx, params)
-if err != nil {
-    return err
-}
-if _, err := client.VerifyResponse(ctx, completion.ID); err != nil {
-    return err
-}
-```
-
-```rust Rust
-use nearai_inference_sdk::{InferenceClient, SigningAlgo};
-
-options.e2ee = true;
-options.signing_algo = SigningAlgo::MlDsa87;
-let client = InferenceClient::with_options(options)?;
-
-let completion = client.create_chat_completion(payload).await?;
-let id = completion["id"].as_str().ok_or("missing response ID")?;
-client.verify_response(id).await?;
-```
-</CodeGroup>
-
-The built-in verifier supports Intel TDX and [AMD SEV-SNP model reports](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports).
-It checks the hardware evidence, TCB status, runtime measurements and app
-composition, then applies your deployment and GPU evidence policies.
-Gateway attestation uses Intel TDX. Supply an independent workload policy to restrict which
-deployments you trust. A verifier override takes responsibility for these checks.
-
-**Streaming and receipts.** Use the usual chat streaming interface. Keep the
-first nonempty response ID, which may arrive after the first event. Finish
-reading the stream before calling the response verification method. Treat
-output as provisional until verification succeeds. An authenticated abort or
-a truncated stream fails.
-
-If a receipt is temporarily unavailable, retry verification with the same
-client and ID while the record is cached. This repeats the lookup without
-repeating inference. A missing ID leaves the result unverified. Reject a
-signature mismatch.
-
-**Attestation caching.** Reuse the client to cache verified model keys for up
-to 60 minutes by default. Set the attestation cache lifetime to zero to disable
-reuse.
-
-**Replica recovery.** HTTP 409 with `error.code = "stale_model_key"` and HTTP
-429 or 503 with `error.code = "ephemeral_replica_unavailable"` retire the
-selected key. The SDK returns the error. On your next call it verifies another
-candidate from the cached report without extending the original expiry. It
-fetches fresh evidence if no eligible candidate remains or the cache expires.
-Ordinary rate limits and unclassified 429 or 503 responses keep the current key.
-
-**Gateway TLS binding.** The TLS connection terminates at the Gateway.
-For TLS pinning in JavaScript, use the Node.js entry point. Browsers cannot
-inspect the peer certificate. Neither post-quantum profile supports OHTTP.
-
-**Browser verification.** If CORS blocks access to attestation collateral,
-[configure the affected verification service](https://github.com/nearai/inference-sdk/blob/main/js/docs/verification-guide.md#configure-attestation-service-urls)
-for the Gateway and model separately. Keep attestation verification enabled.
-
-A combined report can contain a separate Gateway key. Encrypted inference
-still uses the model receipt. See [Gateway receipts](/cloud/verification/cloud-api/response-signatures#post-quantum-gateway-receipts)
-for plaintext requests.
-
-The model still processes plaintext. A later compromise of a live model
-key can expose traffic recorded during that process's lifetime. These
-profiles do not provide session-level forward secrecy or upgrade the
-hardware attestation chain, TLS certificate signatures or API-key authentication.
+For X-Wing encryption and a receipt signed by the model, enable E2EE v4 and
+select `ml-dsa-65` or `ml-dsa-87`. Enabling E2EE alone keeps the classical
+default used in the walkthrough below. See [Post-Quantum Cryptography](/cloud/guides/post-quantum-cryptography)
+for SDK examples, supported endpoints and verification steps.
 
 ## Step-by-Step Guide
 
@@ -773,7 +618,7 @@ Because v4 encrypts the full inner JSON request body, tool definitions (`tools`)
 
 The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signature/{id}` to retrieve a `provider_tee` receipt where available.
 
-| Gateway endpoint | Ed25519 or ECDSA receipt | [ML-DSA-65 or ML-DSA-87](#post-quantum-profiles) receipt |
+| Gateway endpoint | Ed25519 or ECDSA receipt | [ML-DSA-65 or ML-DSA-87](/cloud/guides/post-quantum-cryptography) receipt |
 | --- | --- | --- |
 | `POST /v1/chat/completions` (JSON or SSE) | Yes | Yes |
 | `POST /v1/embeddings` | No | Yes |
@@ -783,7 +628,7 @@ The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signatur
 
 For **Ed25519 or ECDSA**, ephemeral model keys are optional for Chat Completions only. For the other four endpoints, use `prepareE2eeV4Request` (JavaScript), `prepare_e2ee_v4_request` (Python or Rust), or `PrepareE2EEV4Request` (Go).
 
-For **ML-DSA**, the SDK selects an ephemeral model key on all five endpoints. For non-chat requests, send the exact model name and omit `stream`. Use `client.fetch` (JavaScript), `client.send` (Python or Rust), or `client.HTTPClient()` (Go). Read the full response, then pass the decrypted response’s `id` to the same verification method you use for chat. A missing receipt leaves the result unverified.
+For **ML-DSA**, the SDK selects an ephemeral model key on all five endpoints. See [how to verify the completed response](/cloud/guides/post-quantum-cryptography#verify-the-completed-response).
 
 - **Rerank** sorts results by descending `relevance_score` and applies `top_n` and `return_documents: false` inside the TEE before encryption.
 - **Image Generations** requires `response_format: "b64_json"`. The image count appears in plaintext `usage.images` while image bytes stay inside `encrypted_response`.

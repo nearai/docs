@@ -17,7 +17,7 @@ For a model-signed Chat completion, send the canonical model ID with `x-no-alias
 
 For [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), require a `provider_tee` receipt from that specific signer. Reject a Gateway receipt or a signature from another candidate, even if that candidate also passed verification.
 
-For **E2EE v4 ML-DSA model receipts**, set `X-Model-Pub-Key` to the routing identifier derived from both verified public keys and the model. Hash the exact encrypted request and response bodies with **SHA-512**, including stream framing. Follow the [model verification steps](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
+For **E2EE v4 ML-DSA model receipts**, set `X-Model-Pub-Key` to the routing identifier derived from both verified public keys and the model. Hash the exact encrypted request and response bodies with **SHA-512**, including stream framing. Follow the [model verification steps](/cloud/guides/post-quantum-cryptography#protocol-reference-for-manual-clients).
 
 For **classical signatures and plaintext ML-DSA Gateway receipts**, use **SHA-256**. For classical model signing, set `X-Model-Pub-Key` to the verified model public key.
 
@@ -49,7 +49,7 @@ Use the same explicit `signing_algo` for the attestation request and the signatu
 
 ## Post-quantum Gateway receipts
 
-Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use this flow when your policy accepts the Gateway as the signer. For encrypted inference, follow the [model receipt flow](/cloud/guides/e2ee-chat-completions#post-quantum-profiles).
+Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Use this flow when your policy accepts the Gateway as the signer. See [Post-Quantum Cryptography](/cloud/guides/post-quantum-cryptography) for SDK examples and the [encrypted model receipt flow](/cloud/guides/post-quantum-cryptography#encrypted-inference-with-x-wing).
 
 ### Using an SDK
 
