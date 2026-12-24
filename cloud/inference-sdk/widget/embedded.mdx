@@ -31,7 +31,7 @@ Add the [Verification Center](/cloud/verification/verification-center) with an H
 
 ## 1. Add the iframe
 
-Serve your application over HTTPS. Register the message listener before setting the iframe’s `src`.
+Serve your application over HTTPS. Register the message listener before setting the iframe’s `src`. The paragraph below the iframe lets your application display results if the viewer rejects the reports.
 
 ```html
 <iframe
@@ -41,17 +41,24 @@ Serve your application over HTTPS. Register the message listener before setting 
   referrerpolicy="no-referrer"
   style="width: 100%; max-width: 720px; height: 80vh; border: 0"
 ></iframe>
+<p id="verification-fallback" role="status" style="overflow-wrap: anywhere"></p>
 ```
 
 ## 2. Connect the viewer
+
+<Warning>
+  Some versions of the hosted viewer do not support `TDRelaunchAdvised` or `TDRelaunchAdvisedConfigurationNeeded`. Either Gateway status causes those versions to reject the entire report set. The SDK accepts `TDRelaunchAdvised` by default. Preserve the original `tcbStatus`. If the viewer sends `NEAR_AI_VERIFICATION_ERROR`, the example below displays the application's results for the matching request.
+</Warning>
 
 Save this as `verification.js`.
 
 ```js verification.js
 export function showVerification(getReports) {
   const iframe = document.getElementById('verification');
+  const fallback = document.getElementById('verification-fallback');
   const viewer = new URL('https://cloud.near.ai/verify?canRequestReports=true');
   let requestId = '';
+  let summary = '';
 
   async function receive(event) {
     if (
@@ -61,20 +68,36 @@ export function showVerification(getReports) {
 
     const { type, version, requestId: id } = event.data ?? {};
     if (version !== 1 || typeof id !== 'string' || !id) return;
+    if (type === 'NEAR_AI_VERIFICATION_ERROR') {
+      if (id !== requestId) return;
+      requestId = '';
+      fallback.textContent = summary || 'No verification result available.';
+      return;
+    }
     if (![
       'NEAR_AI_VERIFICATION_CENTER_READY',
       'NEAR_AI_REQUEST_VERIFICATION_REPORT',
     ].includes(type)) return;
 
     requestId = id;
+    summary = '';
+    fallback.textContent = '';
     let reports;
     try {
       reports = await getReports();
     } catch {
-      console.error('The application could not prepare verification reports.');
+      if (requestId === id) {
+        requestId = '';
+        fallback.textContent = 'Could not prepare verification reports.';
+      }
       return;
     }
     if (requestId !== id) return;
+    summary = reports
+      .map(({ scope, status, attestation }) =>
+        [scope, status, attestation?.tcbStatus].filter(Boolean).join(' · ')
+      )
+      .join(' / ');
     iframe.contentWindow?.postMessage(
       {
         type: 'NEAR_AI_VERIFICATION_REPORT',
@@ -91,6 +114,7 @@ export function showVerification(getReports) {
 
   return () => {
     requestId = '';
+    fallback.textContent = '';
     window.removeEventListener('message', receive);
     iframe.removeAttribute('src');
   };
@@ -114,7 +138,7 @@ import { showVerification } from './verification.js';
 const disconnect = showVerification(async () => reports);
 ```
 
-This example displays a snapshot. The viewer calls the callback when ready and whenever the user selects **Verify again**. For fresh evidence, [verify and rebuild the reports inside the callback](#show-amd-and-intel-model-attestations).
+This example displays a snapshot. The viewer calls the callback when ready and whenever the user selects **Verify again**. For a live check, [verify and rebuild the reports inside the callback](#show-amd-and-intel-model-attestations). If verification throws, return a [failure report](#handle-verification-failures) so the viewer receives a result.
 
 Call `disconnect()` before removing the iframe or changing the verification target, then reconnect with the callback for the new target. Pending results from the previous connection are ignored.
 
@@ -175,16 +199,13 @@ The viewer derives a model-signed response's model from its signed payload; any 
 
 ```ts
 import type {
-  CompletionSignature, GatewayTlsBinding, RuntimeMeasurements, SigningIdentity,
+  CompletionSignature, GatewayTlsBinding, RuntimeMeasurements,
+  SigningIdentity, TcbStatus,
 } from '@nearai/inference-sdk';
 
 type AttestationSummary = {
   signer: SigningIdentity;
-  tcbStatus:
-    | 'UpToDate' | 'SWHardeningNeeded' | 'ConfigurationNeeded'
-    | 'ConfigurationAndSWHardeningNeeded' | 'OutOfDate'
-    | 'OutOfDateConfigurationNeeded' | 'TDRelaunchAdvised'
-    | 'TDRelaunchAdvisedConfigurationNeeded' | 'Revoked' | 'Unknown';
+  tcbStatus: TcbStatus;
   advisoryIds: string[];
   deploymentProvenance: 'verified' | 'not_checked';
   deployment: { runtimeMeasurements: RuntimeMeasurements };
@@ -212,15 +233,17 @@ Return a nonempty array with at most 1,000 reports and 1 MiB of projected UTF-8 
 
 Select report fields explicitly before sending them. A type annotation or `as VerificationReport` does not remove runtime fields. Keep API keys, chat content, raw SDK results, raw exceptions, and deployment configuration out of reports.
 
-Pass through the SDK's `tcbStatus` unchanged. The viewer displays the result of your [verification policy](/cloud/verification/reference/verification-policy). If an older viewer rejects a status, display the result in your application.
+The SDK's `TcbStatus` type includes values that some viewers reject. See the [compatibility warning and fallback](#2-connect-the-viewer).
 
 ### Show AMD and Intel model attestations
 
 Use [Inference SDK v0.5.0 or later](/cloud/inference-sdk#amd-sev-snp-model-verification) for AMD SEV-SNP. The SDK verifies the CPU evidence automatically. Both platforms use the same iframe URL and version 1 messages.
 
-The viewer uses `attestation.deployment.runtimeMeasurements.snpLaunchMeasurement` to show the AMD logo and **SNP launch measurement** under **CPU Attestation**. An AMD report can omit `osImageHash`. For Intel TDX, keep the SDK's `osImageHash` when present.
+The viewer uses `attestation.deployment.runtimeMeasurements.snpLaunchMeasurement` to show the AMD logo and **SNP launch measurement** under **CPU Attestation**. The SDK leaves `osImageHash` unset for AMD SEV-SNP. For Intel TDX, keep it when present.
 
-Use your [JavaScript client](/cloud/inference-sdk/javascript) and model ID to prepare the `reports` array for step 3.
+**Verified** reflects your application's [verification policy](/cloud/verification/reference/verification-policy). By default, the SDK checks GPU evidence only when supplied. A model can show **Verified** with `gpuEvidence: 'not_provided'`. To require GPU verification, set `modelVerification.policy.gpuEvidence` to `'required'` when creating your `InferenceClient`.
+
+On success, use this helper to convert the Gateway and each model attestation returned by your [JavaScript client](/cloud/inference-sdk/javascript) into separate reports.
 
 ```js
 function deploymentReport(verified, model) {
@@ -256,14 +279,52 @@ function deploymentReport(verified, model) {
     attestation,
   };
 }
-
-const { gateway, models } = await client.verify(model);
-const reports = [gateway, ...models].map((entry) => deploymentReport(entry, model));
 ```
 
-The array includes the Gateway and one report per verified model replica. If `models` is empty, the viewer shows only the Gateway.
+### Handle verification failures
 
-SDK v0.5.0 can reuse cached attestations for up to an hour. For fresh evidence on **Verify again**, call `await client.verify(model, { forceRefresh: true })` inside the step 3 callback and rebuild the `reports` array there.
+The SDK caches successful attestations for one hour by default. For fresh evidence on **Verify again**, replace the snapshot example in step 3 with this callback. It assumes your application bundles the JavaScript SDK and has access to `client`, `model`, and the helper above.
+
+```js
+import { getSdkError } from '@nearai/inference-sdk';
+import { showVerification } from './verification.js';
+
+const disconnect = showVerification(async () => {
+  try {
+    const { gateway, models } = await client.verify(model, { forceRefresh: true });
+    return [gateway, ...models].map((entry) => deploymentReport(entry, model));
+  } catch (error) {
+    const code = getSdkError(error)?.failure.code;
+    const rejected =
+      code?.startsWith('policy.') ||
+      code?.startsWith('binding.') ||
+      code?.startsWith('measurement.') ||
+      code === 'api.nonce_mismatch' ||
+      code === 'quote.verification_failed' ||
+      code === 'gpu.jwt_verification_failed' ||
+      code === 'gpu.attestation_rejected';
+    return [{
+      schemaVersion: 1,
+      kind: 'model',
+      model,
+      scope: 'unknown',
+      status: rejected ? 'failed' : 'unverifiable',
+      error: {
+        message: rejected
+          ? 'Verification failed.'
+          : 'Verification could not be completed.',
+      },
+    }];
+  }
+});
+```
+
+This example maps common evidence and policy rejections to `failed`. Other errors, including network failures and unknown errors, return `unverifiable`. Extend the mapping for your verification policy. Treat both outcomes as unsuccessful.
+
+- **Gateway only.** The SDK returns an empty `models` array when the model lacks supported attestation and the client allows Gateway-only verification. The [E2EE example](/cloud/inference-sdk/javascript#chat-completions) requires model evidence, as do `deploymentPolicy`, `modelVerification.policy`, and `modelVerification.verifiers.deployment`. If a supported model returns no reports, `verify()` throws.
+- **Multiple replicas.** In the default key mode, a single rejected replica causes `verify()` to throw. With [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), the SDK returns only the replicas that passed and throws if none passed. To display every replica's verdict, collect individual verification outcomes separately.
+
+### Show response verification
 
 For a **response**, consume the full response and call `verifyResponse(id)` on the client that sent the request. Use `result.id` as `completionId`. For `provider_tee`, prepare one `kind: 'response'` report per entry in `result.attestations`, using the same summary fields and the matching signature. For `gateway`, use `result.attestation` with `scope: 'gateway'` and `status: 'partial'`.
 
@@ -279,7 +340,7 @@ The summary alone displays the CPU type and measurements. To let users inspect r
 
 Only `scope: 'model'` supports `snpLaunchMeasurement` and `dstackAttestation`. The dstack format can carry either AMD or Intel evidence.
 
-If the reports exceed 1 MiB, omit optional `nvidiaPayload` values first, then omit `evidence` if needed. Keep each replica's summary and verdict, including failures.
+If the reports exceed 1 MiB, omit optional `nvidiaPayload` values first, then omit `evidence` if needed. Keep all collected verdicts, including failures.
 
 ## Customize the viewer
 
@@ -298,10 +359,10 @@ For example: `https://cloud.near.ai/verify?darkMode=true&showHeader=false&canReq
 | Symptom | What to check |
 | --- | --- |
 | Blank viewer | Use HTTPS. Allow `https://cloud.near.ai` in CSP `frame-src`. If sandboxed, include `allow-scripts allow-same-origin`. |
-| No report received | Ensure `getReports()` resolves with a nonempty report array. Check the browser console for callback errors. |
+| No report received | Ensure `getReports()` resolves with a nonempty report array, including when verification fails. |
 | Invalid report | Check the versions, required fields, report limits, and matching signer identities. Keep the origin, source, and request-ID checks in the example. |
 | AMD model shows Intel | Preserve `snpLaunchMeasurement` in the model summary, even when omitting raw evidence. |
-| AMD evidence unavailable | If your application runs SDK 0.5.0 in a browser, check that it can compile WebAssembly and reach the AMD Key Distribution Service at `https://kdsintf.amd.com`. Check the application's network and CSP `connect-src` settings. |
+| AMD evidence unavailable | If your application runs the SDK in a browser, check that it can compile WebAssembly and reach the AMD Key Distribution Service at `https://kdsintf.amd.com`. Check the application's network and CSP `connect-src` settings. |
 | SDK cannot find the completion | Reuse the original SDK client and finish consuming the response stream before preparing reports. |
 
 ## Reference

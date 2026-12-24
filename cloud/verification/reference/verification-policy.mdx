@@ -12,9 +12,9 @@ Start with [Verify with the SDK](/cloud/verification/verify-with-sdk) for a comp
 | Check | Default behavior | Application choice |
 | --- | --- | --- |
 | Intel TDX quote and bindings | Verify quote authenticity, nonce and signer bindings, and deployment measurements; reject debug-enabled quotes | Choose accepted TCB statuses. The defaults accept `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised` |
-| [AMD SEV-SNP model report](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) | Check the report signature, firmware and microcode minimums, nonce, signer, and deployment measurements | [Require an approved SNP launch measurement](#require-an-approved-snp-launch-measurement) |
+| [AMD SEV-SNP model report](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) | Verify the report signature and the bindings to the nonce, signing identity, and configuration. Enforce firmware and microcode minimums and require a nonzero launch measurement | [Restrict SNP launch measurements to an approved list](#require-an-approved-snp-launch-measurement) |
 | GPU evidence in a supported model report | Verify it when present | Require GPU evidence if its absence must reject the model |
-| Deployment measurements | Verify their binding to the quote | Compare them with your approved-deployment allowlist |
+| Deployment measurements | Verify their binding to the hardware evidence | Compare them with your approved-deployment allowlist |
 | Image provenance | No image-build policy is enabled automatically | Configure the required repositories, workflows, and revisions using [provenance helpers](/cloud/verification/cloud-api/image-provenance) |
 | Gateway TLS binding | Enabled by default in the Node-specific, Python, Rust, and Go clients; unavailable through browser Fetch | Choose a runtime and transport that can observe the peer certificate when this property is required |
 | Attestation reuse | Reuse successful verification for 60 minutes | Set the cache lifetime to `0` to verify before every request |
@@ -50,7 +50,7 @@ Use `snp_launch_measurement` in Python and Rust or `SNPLaunchMeasurement` in Go.
 
 At minimum, specify:
 
-- which CPU platforms you accept and which AMD SEV-SNP launch measurements you require
+- which CPU platforms you accept and whether to restrict AMD SEV-SNP launch measurements to an approved list
 - acceptable Intel TDX verification status and advisory policy
 - rejection of quotes with TDX debug mode enabled (bit 0 of `TD_ATTRIBUTES` in the verified quote)
 - required signer algorithm and identity matching rules

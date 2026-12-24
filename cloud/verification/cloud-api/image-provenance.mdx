@@ -13,14 +13,14 @@ Choose the evidence that records the images in your deployment:
 
 | Deployment structure | Evidence to use | JavaScript SDK helper |
 | --- | --- | --- |
-| Images are declared in the measured configuration | The raw `appCompose` authenticated by quote verification | `verifyDeploymentImageProvenance` |
+| Images are declared in the measured configuration | The raw `app_compose` string bound to the verified hardware evidence | `verifyDeploymentImageProvenance` |
 | A launcher uses Compose Manager to deploy model services later | Authenticated Compose Manager actions and the referenced deployment file | `verifyComposeManagerDeploymentImageProvenance` |
 
 Configure separate image policies for the Gateway and each supported model deployment your application requires.
 
 ## Use the SDK
 
-Register the helper in a deployment callback so that the SDK verifies the quote and configuration binding first:
+Call the helper from a deployment callback. The SDK verifies the hardware evidence and its binding to the configuration before invoking the callback.
 
 - For Gateway images, use `gatewayVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
 - For model images managed by Compose Manager, use `modelVerification.verifiers.deployment` with `verifyComposeManagerDeploymentImageProvenance`. This requires authenticated Compose Manager evidence in every model report being checked.
@@ -33,9 +33,9 @@ For example, a policy for `nearaidev/vllm-proxy-rs` covers the inference proxy i
 
 ## Images in the measured configuration
 
-For model reports with `dstack_attestation`, use the [SDK](/cloud/verification/cloud-api/model-attestations#verify-near-model-reports) to authenticate the deployment, including on AMD SEV-SNP. Use the verified `deployment.appCompose` for the image checks in steps 3–5.
+If a model report includes `dstack_attestation`, use the [SDK](/cloud/verification/cloud-api/model-attestations#verify-near-model-reports) to verify the AMD SEV-SNP or Intel TDX evidence and its binding to `app_compose`. For each verified report, use that configuration (`deployment.appCompose` in JavaScript) in steps 3–5 to check the images it declares.
 
-For a standalone Intel TDX quote, follow all five steps.
+If `dstack_attestation` is absent and the report contains a standalone Intel TDX quote, follow all five steps.
 
 1. Verify the relevant Intel TDX quote. Check each model candidate separately before using its deployment evidence.
 2. Read the raw `info.tcb_info.app_compose` string from the report being checked. Hash it without parsing or reserializing it and match the configuration measurement in the verified quote.
