@@ -7,7 +7,7 @@ Response verification checks that the exact request and response bytes match a s
 
 Start with [Verify with the SDK](/cloud/verification/verify-with-sdk) to let the client retain the bytes and call `verifyResponse` or your language's equivalent. The manual procedure below explains the same byte and signer checks.
 
-Signatures can come from a model-serving TEE or the Gateway itself. Before sending a completion, verify the Gateway and, when your policy requires model evidence, every returned NEAR model-attestation candidate. The returned `signature_kind` determines which retained verified identity must match the signer.
+A model-serving TEE or the Gateway can sign a response. Verify the Gateway before sending the request. If you require a model receipt, also verify the model and retain the evidence for the selected key. Check that the returned `signature_kind` and signer match your policy and the evidence you retained.
 
 ## Preserve exact request and response bytes
 
@@ -133,14 +133,15 @@ Use the [manual response-signature helpers](/cloud/verification/reference/respon
 
 ## Match preflight evidence
 
-Before sending the completion, request and verify gateway evidence with a client-generated nonce. To support `provider_tee`, also request NEAR model evidence with `model=<MODEL_ID>` and `provider=near`. Reject a missing or empty `model_attestations[]`; verify every returned candidate and retain the verified results.
+Verify the Gateway with a fresh client nonce. For a model receipt, request NEAR model evidence for the exact model and reject a missing or empty `model_attestations[]`.
 
-After fetching the signature, use `signature_kind` to select the matching preflight result:
+- **Manual verification.** If your policy requires every candidate to pass, verify the entire list before sending the request. Keep the verified reports and record which signer you selected.
+- **Encrypted ML-DSA in the SDK.** The SDK stops at the first eligible candidate that passes verification. It retains that model’s evidence for the receipt. If your policy requires checking every candidate, perform that check separately.
 
-- For `provider_tee`, require the signing address and algorithm to match the model signer selected before inference. Multiple verified reports can share that signer. The SDK returns all of them for the verified receipt.
-- For `gateway`, require them to match the verified gateway report.
+After fetching the signature, check its `signature_kind` against the evidence retained before inference.
 
-Require a match with evidence verified before the completion. If the signature's signer or algorithm differs, reject the response under this flow.
+- For `provider_tee`, require the signing address and algorithm to match the selected model signer. The classical SDK flow can return multiple verified reports for the same signer. The encrypted ML-DSA flow returns only the selected model’s report.
+- For `gateway`, require the signing address and algorithm to match the verified Gateway report.
 
 `ecdsa` identities are Ethereum-style signing addresses. `ed25519` identities are Ed25519 public-key bytes encoded as hexadecimal. Always compare the identity together with `signing_algo`.
 

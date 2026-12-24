@@ -21,6 +21,8 @@ With E2EE enabled, your requests are encrypted client-side using the model's pub
 
 ### Via Gateway
 
+This diagram shows the classical v4 flow. For X-Wing and ML-DSA, see [Post-quantum profiles](#post-quantum-profiles).
+
 ```mermaid
 sequenceDiagram
     participant Client
@@ -65,6 +67,8 @@ Both versions support the following classical suites. The unreleased [post-quant
 Both directions reject non-contributory (all-zero) X25519 shared secrets before HKDF derivation.
 
 ### Version 4 Wire Format
+
+The ECDH key derivation, reply public key in the associated data (AAD), and explicit response nonce below apply to Ed25519 and ECDSA. The [post-quantum profiles](#post-quantum-profiles) use the same v4 frames with different key derivation, AAD and wire encoding.
 
 In v4, the outer HTTP JSON body is restricted to a strict allowlist (unknown top-level keys return `400 Bad Request`):
 
@@ -268,8 +272,7 @@ To implement the protocol directly, see the [ephemeral model key wire contract](
 For a compatible model, select one profile for the entire request. Both use
 X-Wing (X25519 and ML-KEM-768) with HPKE Base, HKDF-SHA256 and AES-256-GCM.
 The KEM identifier is `0x647a` from [draft-ietf-hpke-pq-03](https://www.ietf.org/archive/id/draft-ietf-hpke-pq-03.html).
-The model
-signs the receipt once with the selected ML-DSA key.
+The model signs the receipt once with the selected ML-DSA key.
 
 | `signing_algo` | Encryption public key | Signing public key | Signature |
 | --- | --- | --- | --- |
@@ -300,6 +303,17 @@ Sizes refer to decoded bytes. Neither profile is the default.
    key binding and SHA-512 digests of the exact encrypted request and response
    bytes. Verify the signed text with the original ML-DSA public key.
    A missing or invalid receipt leaves the result unverified.
+
+For a manual implementation, follow the [post-quantum wire format and routing identifier derivation](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md#post-quantum-ephemeral-model-keys).
+The routing header is the lowercase hex encoding of the suite byte (`0x03` for
+ML-DSA-65 or `0x04` for ML-DSA-87) followed by the 64-byte SHA-512 bundle
+derived from the profile, both decoded public keys and the length-prefixed
+model ID. In both v4 AADs, keep the suite byte and replace the classical
+reply public key with the raw bundle.
+
+The HPKE context supplies the response key and base nonce. The frame
+sequence determines the per-frame nonce. Each response blob encodes
+`response_salt_16 || ciphertext || tag_16` in hex. There is no nonce field.
 
 The Gateway supports Chat Completions (JSON and streaming), embeddings,
 reranking, scoring and image generation with compatible models. Direct
@@ -781,9 +795,9 @@ For **ML-DSA (unreleased)**, the SDK selects an ephemeral model key on all five 
 ## Replay, Freshness, and Verification
 
 - Requests must carry a `client_unix_secs` timestamp within `+/- 300 s` of proxy time.
-- Each proxy process atomically deduplicates `(canonical_reply_public_key, request_nonce_16)` for `660 s` (failing closed under capacity without evicting live entries) and rejects replays with HTTP `400` (`error.code = "e2ee_replay"`). Nonces are released only on guaranteed pre-execution refusals (validation errors, upstream connect refusals, or pre-execution `429`/`503` backpressure), never on ambiguous post-dispatch failures. Replay deduplication is enforced per proxy process.
+- For classical suites, each proxy process atomically deduplicates `(canonical_reply_public_key, request_nonce_16)` for `660 s` (failing closed under capacity without evicting live entries) and rejects replays with HTTP `400` (`error.code = "e2ee_replay"`). Nonces are released only on guaranteed pre-execution refusals (validation errors, upstream connect refusals, or pre-execution `429`/`503` backpressure), never on ambiguous post-dispatch failures. Replay deduplication is enforced per proxy process.
 - Unsupported options (`return_token_ids`, `return_prompt_text`, or any non-null `prompt_logprobs`) return `400 Bad Request`.
-- Before encrypting to a model public key, verify the attestation report and its fresh client nonce against hardware attestation. For a gateway response, verify every returned model-attestation candidate and select a key only from reports accepted by your policy. See [Verification](/cloud/verification).
+- Before encrypting to a model public key, verify the attestation report and its fresh client nonce against hardware attestation. Select a model key only from reports accepted by your policy. The ML-DSA SDK flow uses the first eligible verified candidate. See [Verification](/cloud/verification).
 
 ---
 
