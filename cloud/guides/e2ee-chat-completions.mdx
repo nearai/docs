@@ -214,10 +214,9 @@ mismatches without falling back to default-mode evidence. It pins that verified
 public key for encryption and model-signed receipt verification.
 
 Ephemeral sessions use the configured attestation TTL (one hour by default).
-For Ed25519 and ECDSA, the SDK checks candidates independently and randomly selects a verified key.
-For [ML-DSA](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection), it selects the first eligible candidate that passes verification.
-A malformed response envelope or a response
-without any eligible keys stops the request before inference.
+For Ed25519 and ECDSA, the SDK checks candidates independently and randomly
+selects a verified key. A malformed response envelope or a response without
+any eligible keys stops the request before inference.
 
 A stale-key response or a 429/503 response with
 `error.code = "ephemeral_replica_unavailable"` retires the selected key.
@@ -226,9 +225,10 @@ expiry. The SDK refreshes evidence when it runs out of candidates or the
 session expires. Ordinary rate limits leave the selected key unchanged.
 
 Inference retries are off by default. You can opt in with `maxRetries`
-(JavaScript), `max_retries` (Python and Rust) or `MaxRetries` (Go). A retry
-can use another verified key within the same call. To retry a receipt lookup,
-keep the original completion ID and call the verification method again.
+(JavaScript), `max_retries` (Python and Rust) or `MaxRetries` (Go). With Ed25519
+or ECDSA, a retry can use another verified key within the same call. To retry
+a receipt lookup, keep the original completion ID and call the verification
+method again.
 
 When a model has separate base and long-context tiers, callers with long-context
 access receive candidates from the available long-context tier. Other callers
@@ -265,8 +265,11 @@ To implement the protocol directly, see the [ephemeral model key wire contract](
 
 For X-Wing encryption and a receipt signed by the model, enable E2EE v4 and
 select `ml-dsa-65` or `ml-dsa-87`. Enabling E2EE alone keeps the classical
-default used in the walkthrough below. See [Post-Quantum Cryptography](/cloud/guides/post-quantum-cryptography)
-for SDK examples, supported endpoints and verification steps.
+default used in the walkthrough below.
+
+With ML-DSA, the SDK selects the [first eligible model key that passes verification](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection).
+If the key is stale or its replica is unavailable, the SDK returns the error
+even when retries are enabled. [Make a new inference call to try another key](/cloud/guides/post-quantum-cryptography#encrypted-request-recovery).
 
 ## Step-by-Step Guide
 

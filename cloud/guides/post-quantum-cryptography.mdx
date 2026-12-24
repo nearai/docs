@@ -4,7 +4,11 @@ description: "Check hybrid TLS, encrypt requests to an attested model with X-Win
 icon: "shield-check"
 ---
 
-A receipt is a signed record of your request and the response. For ML-DSA receipts, end-to-end encryption (E2EE) determines who signs and whether the Gateway can read the content.
+Prompts and responses can remain sensitive for years. A sufficiently powerful quantum computer could one day decrypt traffic recorded today if the connection relied on classical key exchange alone. [Post-quantum cryptography (PQC)](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography) helps address that risk.
+
+Hybrid TLS protects traffic between your client and the Gateway. To keep prompts and responses private from the Gateway as well, use X-Wing end-to-end encryption (E2EE).
+
+A receipt is a signed record of your request and the response. [ML-DSA](https://csrc.nist.gov/pubs/fips/204/final) is a post-quantum signature algorithm that lets you verify who signed the receipt and whether either message changed. With E2EE enabled, the model signs the receipt. With E2EE disabled, the Gateway signs it.
 
 | Goal | What to use | How to enable it |
 | --- | --- | --- |
@@ -163,12 +167,16 @@ For streaming, the ID may arrive after the first event. Treat output as provisio
 
 If a receipt is temporarily unavailable, retry verification with the same client and ID while the record is cached. Do not repeat inference to obtain a receipt. A missing ID, `X-Receipt-Status: unavailable` or a signature mismatch leaves the output unverified.
 
-**Encrypted request recovery.** HTTP 409 with `error.code = "stale_model_key"` and HTTP
-429 or 503 with `error.code = "ephemeral_replica_unavailable"` retire the
-selected key. The SDK returns the error. On your next call it verifies another
-candidate from the cached report without extending the original expiry. It
-fetches fresh evidence if no eligible candidate remains or the cache expires.
-Ordinary rate limits and unclassified 429 or 503 responses keep the current key.
+### Encrypted request recovery
+
+For encrypted ML-DSA requests, the SDK retires the selected key and returns the error to your application in two cases.
+
+- HTTP 409 with `error.code = "stale_model_key"`
+- HTTP 429 or 503 with `error.code = "ephemeral_replica_unavailable"`
+
+Even with automatic retries enabled, you must make a new inference call to try another key. On that call, the SDK verifies another candidate from the cached report without extending its expiry. It fetches fresh evidence if no eligible candidate remains or the cache expires.
+
+Ordinary rate limits and other 429 or 503 responses keep the current key and follow your retry settings.
 
 ## Limitations
 
