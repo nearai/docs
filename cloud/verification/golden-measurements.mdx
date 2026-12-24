@@ -5,7 +5,7 @@ description: "Check whether NEAR AI has approved the software in a Gateway or mo
 
 [Attestation](/cloud/verification) tells you what the Gateway or model service measured at startup. NEAR AI’s signed [Golden Measurements catalog](https://github.com/nearai/golden-measurements) lists the software and virtual machine (VM) configurations approved for each service.
 
-[Enable Golden Measurements in the Inference SDK](/cloud/inference-sdk#golden-measurements) to check the deployment before sending a prompt. If a check fails, the SDK stops the request.
+[Enable Golden Measurements in the Inference SDK](/cloud/inference-sdk#golden-measurements) to check the deployment before sending a prompt. The SDK requires both a verified Gateway report and at least one verified model report. If either is missing or a check fails, the SDK stops the request.
 
 | What is checked | What must match |
 | --- | --- |

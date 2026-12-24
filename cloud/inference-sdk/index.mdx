@@ -90,13 +90,11 @@ Responses and Messages use Gateway signatures. See [Verification](/cloud/verific
 
 ### Golden Measurements
 
-Enable [Golden Measurements](/cloud/verification/golden-measurements) to check the Gateway and each verified model deployment against NEAR AI’s signed catalog. A mismatch stops the request before the client sends your prompt. If the catalog uses a schema version the SDK does not support, it returns `unsupported_schema_version`.
+[Golden Measurements](/cloud/verification/golden-measurements) checks the Gateway and model deployments against NEAR AI’s signed catalog. The client requires a verified Gateway report and at least one verified model report. Missing evidence or a mismatch stops the request before the client sends your prompt.
 
 Golden checks are off by default. Set `goldenMeasurements: true` in JavaScript or `golden_measurements=True` in Python. In Go and Rust, pass a verifier to the client.
 
-The result includes the catalog digest, a Gateway report, and a list of model reports. **An empty model list means only the Gateway was checked.**
-
-Each report shows the results of the [deployment checks](/cloud/verification/golden-measurements).
+The result includes the catalog digest and the [deployment checks](/cloud/verification/golden-measurements) for each report. If the SDK cannot read the catalog’s schema version, it returns `unsupported_schema_version`.
 
 | Check | Intel TDX | AMD SEV-SNP |
 | --- | --- | --- |
@@ -108,7 +106,7 @@ The default verifier checks measurements on each request, even when the client r
 
 To use a mirror, pass the full catalog URL to the verifier. The SDK appends `.sigstore.json` to the URL path and checks the same trusted signer.
 
-If you already have verified attestations, pass them to the standalone function. It uses the latest catalog by default. For offline checks, build a `GoldenMeasurementsCatalog` from one release’s JSON, signature bundle, and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments). Use the original JSON bytes because reserializing the catalog can invalidate the signature.
+The standalone function accepts the same verified reports and uses the latest catalog by default. For offline checks, build a `GoldenMeasurementsCatalog` from one release’s JSON, signature bundle, and [required Compose files](/cloud/verification/golden-measurements#check-compose-manager-deployments). Use the original JSON bytes because reserializing the catalog can invalidate the signature.
 
 See the examples for [JavaScript](/cloud/inference-sdk/javascript#golden-measurements), [Python](/cloud/inference-sdk/python#golden-measurements), [Rust](/cloud/inference-sdk/rust#golden-measurements), and [Go](/cloud/inference-sdk/go#golden-measurements).
 
