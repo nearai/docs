@@ -23,7 +23,8 @@ Configure separate image policies for the Gateway and each supported model deplo
 Call the helper from a deployment callback. The SDK verifies the CPU attestation and its binding to the configuration before invoking the callback. In the JavaScript SDK, model GPU verification runs in parallel and may still be in progress when the callback runs.
 
 - For Gateway images, use `gatewayVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
-- For model images managed by Compose Manager, use `modelVerification.verifiers.deployment` with `verifyComposeManagerDeploymentImageProvenance`. This requires authenticated Compose Manager evidence in every model report being checked.
+- For AMD SEV-SNP or Intel TDX model images declared directly in `app_compose`, use `modelVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
+- For model images deployed by Compose Manager, use `modelVerification.verifiers.deployment` with `verifyComposeManagerDeploymentImageProvenance`. This helper requires verified Compose Manager evidence for the deployment being checked. In SDK v0.5.0, the manager's own attestation requires an Intel TDX quote and event log.
 
 For the callback and image policy in your language, see the [JavaScript](https://github.com/nearai/inference-sdk/blob/main/js/docs/verification-guide.md#optional-image-build-provenance), [Python](https://github.com/nearai/inference-sdk/blob/main/py/docs/verification-guide.md#optional-image-build-provenance), [Rust](https://github.com/nearai/inference-sdk/blob/main/rs/docs/verification-guide.md#model-images-deployed-by-compose-manager), or [Go](https://github.com/nearai/inference-sdk/blob/main/go/docs/verification-guide.md#images-deployed-by-compose-manager) verification guide.
 

@@ -47,7 +47,7 @@ Serve your application over HTTPS. Register the message listener before setting 
 ## 2. Connect the viewer
 
 <Warning>
-  Some versions of the hosted viewer do not support `TDRelaunchAdvised` or `TDRelaunchAdvisedConfigurationNeeded`. Either Gateway status causes those versions to reject the entire report set. The SDK accepts `TDRelaunchAdvised` by default. Preserve the original `tcbStatus`. If the viewer sends `NEAR_AI_VERIFICATION_ERROR`, the example below displays the application's results for the matching request.
+  Some versions of the hosted viewer reject the entire report set if a Gateway or Intel TDX model report contains `TDRelaunchAdvised` or `TDRelaunchAdvisedConfigurationNeeded`. The SDK accepts `TDRelaunchAdvised` by default. Preserve the original `tcbStatus`. If the viewer sends `NEAR_AI_VERIFICATION_ERROR`, the example below displays the application's results for the matching request.
 </Warning>
 
 Save this as `verification.js`.
@@ -325,7 +325,7 @@ const disconnect = showVerification(async () => {
 });
 ```
 
-This example maps common rejections to `failed`. Use `unverifiable` when the check could not finish or the cause is unclear. For example, a quote verifier can report `verifier_error` after a network failure. Treat both outcomes as unsuccessful.
+This example maps common rejections to `failed`. Use `unverifiable` when the check could not finish or the cause is unclear. For example, a quote verifier can report `verifier_error` after a network failure. The SDK can report `invalid_quote` as the reason for either an invalid AMD SEV-SNP report or a WebAssembly compilation failure. The example maps both cases to `unverifiable`. Treat both `failed` and `unverifiable` as unsuccessful.
 
 The example assumes a local deployment policy such as the [SNP measurement allowlist](/cloud/verification/reference/verification-policy#require-an-approved-snp-launch-measurement). If your callback can also throw when a service is unavailable, `provenance.verification_failed` alone cannot distinguish the two cases. Return `unverifiable` unless your application can identify an explicit rejection.
 
@@ -370,7 +370,7 @@ For example: `https://cloud.near.ai/verify?darkMode=true&showHeader=false&canReq
 | No report received | Ensure `getReports()` resolves with a nonempty report array, including when verification fails. |
 | Invalid report | Check the versions, required fields, report limits, and matching signer identities. Keep the origin, source, and request-ID checks in the example. |
 | AMD model shows Intel | Preserve `snpLaunchMeasurement` in the model summary, even when omitting raw evidence. |
-| AMD evidence unavailable | If your application runs the SDK in a browser, check that it can compile WebAssembly and reach the AMD Key Distribution Service at `https://kdsintf.amd.com`. Check the application's network and CSP `connect-src` settings. |
+| AMD evidence unavailable | If the host application's Content Security Policy (CSP) blocks WebAssembly compilation, check for `'wasm-unsafe-eval'` in `script-src`. Also verify that the network and `connect-src` allow the browser to reach the AMD Key Distribution Service at `https://kdsintf.amd.com`. |
 | SDK cannot find the completion | Reuse the original SDK client and finish consuming the response stream before preparing reports. |
 
 ## Reference

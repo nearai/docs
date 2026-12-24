@@ -12,7 +12,7 @@ Start with [Verify with the SDK](/cloud/verification/verify-with-sdk) for a comp
 | Check | Default behavior | Application choice |
 | --- | --- | --- |
 | Intel TDX quote and bindings | Verify quote authenticity, nonce and signer bindings, and deployment measurements; reject debug-enabled quotes | Choose accepted TCB statuses. The defaults accept `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised` |
-| [AMD SEV-SNP model report](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) | Verify the report signature and the bindings to the nonce, signing identity, and configuration. Enforce firmware and microcode minimums and require a nonzero launch measurement | [Restrict SNP launch measurements to an approved list](#require-an-approved-snp-launch-measurement) |
+| [AMD SEV-SNP model report](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) | Verify the report signature and the bindings to the nonce, signing identity, and configuration. Reject guests whose policy allows debugging. Enforce firmware and microcode minimums and require a nonzero launch measurement | [Restrict SNP launch measurements to an approved list](#require-an-approved-snp-launch-measurement) |
 | GPU evidence in a supported model report | Verify it when present | Require GPU evidence if its absence must reject the model |
 | Deployment measurements | Verify their binding to the hardware evidence | Compare them with your approved-deployment allowlist |
 | Image provenance | No image-build policy is enabled automatically | Configure the required repositories, workflows, and revisions using [provenance helpers](/cloud/verification/cloud-api/image-provenance) |
