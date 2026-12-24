@@ -10,12 +10,24 @@ Add the [Verification Center](/cloud/verification/verification-center) with an H
   This page covers iframe communication. Your application runs verification and prepares reports in the [format below](#report-types). The viewer validates their structure without independently verifying their evidence.
 </Note>
 
-<Frame caption="Sample reports for an AMD model deployment and an Intel Gateway.">
+<Tabs>
+<Tab title="AMD SEV-SNP">
+<Frame caption="The first of two verified model reports for DeepSeek-V4.1-Flash-1214 on AMD SEV-SNP.">
   <img
-    src="/images/embedded-widget-model-verification.png"
-    alt="Model Verification tab showing an AMD CPU Attestation and NVIDIA GPU Attestation, with a separate Gateway Verification tab."
+    src="/images/embedded-widget-model-verification-amd.png"
+    alt="The first DeepSeek model report shows Verified, with AMD CPU attestation and NVIDIA GPU attestation."
   />
 </Frame>
+</Tab>
+<Tab title="Intel TDX">
+<Frame caption="A verified model report for Qwen3.6-35B-A3B-FP8 on Intel TDX.">
+  <img
+    src="/images/embedded-widget-model-verification.png"
+    alt="The Qwen model report shows Verified, with Intel CPU attestation and NVIDIA GPU attestation."
+  />
+</Frame>
+</Tab>
+</Tabs>
 
 ## 1. Add the iframe
 
@@ -102,7 +114,7 @@ import { showVerification } from './verification.js';
 const disconnect = showVerification(async () => reports);
 ```
 
-This example reuses your application's prepared reports. The connection calls the callback when the viewer is ready and whenever the user selects **Verify again**. To provide fresh results, run verification or retrieve updated reports from your application's verification service inside the callback.
+This example displays a snapshot. The viewer calls the callback when ready and whenever the user selects **Verify again**. For fresh evidence, [verify and rebuild the reports inside the callback](#show-amd-and-intel-model-attestations).
 
 Call `disconnect()` before removing the iframe or changing the verification target, then reconnect with the callback for the new target. Pending results from the previous connection are ignored.
 
@@ -250,6 +262,8 @@ const reports = [gateway, ...models].map((entry) => deploymentReport(entry, mode
 ```
 
 The array includes the Gateway and one report per verified model replica. If `models` is empty, the viewer shows only the Gateway.
+
+SDK v0.5.0 can reuse cached attestations for up to an hour. For fresh evidence on **Verify again**, call `await client.verify(model, { forceRefresh: true })` inside the step 3 callback and rebuild the `reports` array there.
 
 For a **response**, consume the full response and call `verifyResponse(id)` on the client that sent the request. Use `result.id` as `completionId`. For `provider_tee`, prepare one `kind: 'response'` report per entry in `result.attestations`, using the same summary fields and the matching signature. For `gateway`, use `result.attestation` with `scope: 'gateway'` and `status: 'partial'`.
 
