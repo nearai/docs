@@ -19,7 +19,7 @@ The page uses the NEAR AI inference SDK to check evidence for the following serv
 | **Gateway** | The NEAR AI Cloud gateway that receives requests. See [Gateway attestation](/cloud/verification/cloud-api/gateway-attestation). |
 | **Model** | The Trusted Execution Environment (TEE) that runs the model, including its GPUs. See [Model attestations](/cloud/verification/cloud-api/model-attestations). |
 
-For a model link, the page checks model evidence only if the model offers attestation in a format the SDK supports. Otherwise, a successful Gateway check shows **Gateway verified** and explains that model execution is not attested.
+For a model link, the page uses model metadata to determine whether it can check model evidence. If the metadata indicates that model attestation is unsupported, a successful Gateway check shows **Gateway verified** and explains that model execution is not attested. If the metadata request times out, the page shows **Unable to verify** even when the Gateway check succeeds.
 
 ## Read the overall result
 
@@ -49,7 +49,7 @@ When both services were checked, use the **Model Verification** and **Gateway Ve
 | **Status** | `Verified` when the evidence passed verification. |
 | **TCB status** | The trusted computing base status for the CPU platform. For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), the SDK reports `UpToDate` when the reported, committed, and launch TCB levels meet its firmware and microcode minimums. |
 | **Signing algorithm** | The algorithm of the key that signs replies from this component, `ED25519` or `ECDSA`. |
-| **Deployment policy** | The standalone page shows `Measurements verified` after checking measurement consistency. In the [embedded viewer](/cloud/inference-sdk/widget/embedded), `Verified` means the application's deployment verifier accepted the deployment. It may have checked only a measurement allowlist, so the label alone does not establish image provenance. |
+| **Deployment policy** | The standalone page shows `Measurements verified` after checking measurement consistency. The [embedded viewer](/cloud/inference-sdk/widget/embedded) shows `Verified` when the application reports that its deployment verifier accepted the deployment. The verifier may have checked only a measurement allowlist, so the label alone does not establish image provenance. |
 
 ### Signing identity
 

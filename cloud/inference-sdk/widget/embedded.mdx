@@ -294,15 +294,21 @@ const disconnect = showVerification(async () => {
     const { gateway, models } = await client.verify(model, { forceRefresh: true });
     return [gateway, ...models].map((entry) => deploymentReport(entry, model));
   } catch (error) {
-    const code = getSdkError(error)?.failure.code;
+    const failure = getSdkError(error)?.failure;
+    const code = failure?.code;
     const rejected =
       code?.startsWith('policy.') ||
       code?.startsWith('binding.') ||
       code?.startsWith('measurement.') ||
       code === 'api.nonce_mismatch' ||
-      code === 'quote.verification_failed' ||
+      code === 'signature.signer_mismatch' ||
+      // Assume the local deployment policy throws only on rejection.
+      code === 'provenance.verification_failed' ||
+      (code === 'quote.verification_failed' &&
+        failure.details.reason === 'invalid_encoding') ||
+      code === 'gpu.payload_invalid' ||
       code === 'gpu.jwt_verification_failed' ||
-      code === 'gpu.attestation_rejected';
+      (code === 'gpu.attestation_rejected' && failure.details.source === 'nras');
     return [{
       schemaVersion: 1,
       kind: 'model',
@@ -319,7 +325,9 @@ const disconnect = showVerification(async () => {
 });
 ```
 
-This example maps common evidence and policy rejections to `failed`. Other errors, including network failures and unknown errors, return `unverifiable`. Extend the mapping for your verification policy. Treat both outcomes as unsuccessful.
+This example maps common rejections to `failed`. Use `unverifiable` when the check could not finish or the cause is unclear. For example, a quote verifier can report `verifier_error` after a network failure. Treat both outcomes as unsuccessful.
+
+The example assumes a local deployment policy such as the [SNP measurement allowlist](/cloud/verification/reference/verification-policy#require-an-approved-snp-launch-measurement). If your callback can also throw when a service is unavailable, `provenance.verification_failed` alone cannot distinguish the two cases. Return `unverifiable` unless your application can identify an explicit rejection.
 
 - **Gateway only.** The SDK returns an empty `models` array when the model lacks supported attestation and the client allows Gateway-only verification. The [E2EE example](/cloud/inference-sdk/javascript#chat-completions) requires model evidence, as do `deploymentPolicy`, `modelVerification.policy`, and `modelVerification.verifiers.deployment`. If a supported model returns no reports, `verify()` throws.
 - **Multiple replicas.** In the default key mode, a single rejected replica causes `verify()` to throw. With [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), the SDK returns only the replicas that passed and throws if none passed. To display every replica's verdict, collect individual verification outcomes separately.

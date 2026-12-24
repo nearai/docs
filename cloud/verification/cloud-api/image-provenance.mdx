@@ -20,7 +20,7 @@ Configure separate image policies for the Gateway and each supported model deplo
 
 ## Use the SDK
 
-Call the helper from a deployment callback. The SDK verifies the hardware evidence and its binding to the configuration before invoking the callback.
+Call the helper from a deployment callback. The SDK verifies the CPU attestation and its binding to the configuration before invoking the callback. In the JavaScript SDK, model GPU verification runs in parallel and may still be in progress when the callback runs.
 
 - For Gateway images, use `gatewayVerification.verifiers.deployment` with `verifyDeploymentImageProvenance`.
 - For model images managed by Compose Manager, use `modelVerification.verifiers.deployment` with `verifyComposeManagerDeploymentImageProvenance`. This requires authenticated Compose Manager evidence in every model report being checked.
