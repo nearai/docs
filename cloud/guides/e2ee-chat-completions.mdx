@@ -245,11 +245,13 @@ mode tag alone does not prove how the key is stored.
 If the service returns HTTP 409 with `error.code = "stale_model_key"`,
 `error.key_fingerprint` identifies the submitted public key by its SHA-256
 digest. The SDK retires that key before the next attempt.
-Rust's `create_chat_completion` and `create_chat_completion_stream` helpers
-expose this as `api.stale_model_key`; `send` returns the raw HTTP 409 response. The primary Go
-`Chat.Completions.New` and `NewStreaming` helpers return `*openai.Error` with
-HTTP 409 and `stale_model_key`; only the deprecated Go helper maps it to
-`api.stale_model_key`.
+For Ed25519 and ECDSA, handle a stale key as follows.
+
+- Rust's `create_chat_completion` and `create_chat_completion_stream` helpers
+  return `api.stale_model_key`. The lower-level `send` returns the HTTP 409 response.
+- Go's `Chat.Completions.New` and `NewStreaming` return `*openai.Error` with
+  HTTP 409 and `stale_model_key`. Only the deprecated Go helper maps it to
+  `api.stale_model_key`.
 
 After consuming the response or the entire stream, require a `provider_tee`
 receipt. The SDK verifies it against the signer selected for that request,
@@ -270,6 +272,11 @@ default used in the walkthrough below.
 The SDK uses [both keys from the selected replica](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection) for encryption and receipt verification.
 If the key is stale or its replica is unavailable, the SDK returns the error
 even when retries are enabled. [Make a new inference call to try another key](/cloud/guides/post-quantum-cryptography#encrypted-request-recovery).
+
+For encrypted ML-DSA requests, Rust's `send` returns an `Err` with code
+`api.stale_model_key`. In Go, use `errors.As` to match the SDK's `*nearai.Error`.
+Check for `Code == "api.http_status"`, `Details["status"] == 409`, and
+`Details["providerErrorCode"] == "stale_model_key"`.
 
 ## Step-by-Step Guide
 
