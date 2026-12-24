@@ -174,7 +174,35 @@ See [Verification](/cloud/inference-sdk#verification) for receipt IDs and signat
 
 Response records expire 60 minutes after the full response is read, by default. Verify each response before its record expires or the client closes.
 
-To check a deployment without sending a prompt, call `await client.verify(model)`. For custom policies and cache settings, see the [Python verification guide](https://github.com/nearai/inference-sdk/blob/main/py/docs/verification-guide.md).
+For custom policies and cache settings, see the [Python verification guide](https://github.com/nearai/inference-sdk/blob/main/py/docs/verification-guide.md).
+
+### Golden Measurements
+
+Set `golden_measurements=True` to check [Golden Measurements](/cloud/verification/golden-measurements) before inference. Call `verify` to inspect a public model without sending a prompt.
+
+```python
+from nearai_inference_sdk import InferenceClient
+
+async with InferenceClient(golden_measurements=True) as client:
+    result = await client.verify("deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    print(result.golden_measurements)
+```
+
+To use a [different catalog URL](/cloud/inference-sdk#golden-measurements), create the verifier with `create_default_golden_measurements_verifier(url=url)`.
+
+If you already verified the Gateway and model reports, call `await verify_golden_measurements(gateway, models)`. For offline checks, use the original bytes of the catalog JSON, signature bundle, and required Compose files.
+
+```python
+from nearai_inference_sdk import GoldenMeasurementsCatalog, verify_golden_measurements
+
+catalog = GoldenMeasurementsCatalog.from_signed(
+    catalog_json, signature_bundle, compose_files=compose_files
+)
+summary = await verify_golden_measurements(gateway, models, catalog=catalog)
+print(summary)
+```
+
+To share the catalog cache, pass the same verifier as `golden_measurements` on the client and `verifier` in the standalone call.
 
 ### Streaming
 
