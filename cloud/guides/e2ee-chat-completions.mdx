@@ -413,6 +413,10 @@ expected SHA-256 digest of the peer's public key (SPKI) and request
 Use the Node entry point for Gateway TLS pinning in JavaScript. These
 profiles do not support OHTTP.
 
+**Browser verification.** If CORS blocks access to attestation collateral,
+[configure the affected verification service](https://github.com/nearai/inference-sdk/blob/main/js/docs/verification-guide.md#configure-attestation-service-urls)
+for the Gateway and model separately. Keep attestation verification enabled.
+
 A combined report can contain a separate Gateway key. Encrypted inference
 still uses the model receipt. See [Gateway receipts](/cloud/verification/cloud-api/response-signatures#post-quantum-gateway-receipts)
 for plaintext requests.
