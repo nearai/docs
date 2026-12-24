@@ -4,15 +4,15 @@ description: "Check hybrid TLS, encrypt requests to an attested model with X-Win
 icon: "shield-check"
 ---
 
-Decide whether the Gateway may read your prompt and whether you need a signature from the Gateway or the model. You can use post-quantum cryptography (PQC) for the TLS connection with either choice.
+A receipt is a signed record of your request and the response. For ML-DSA receipts, end-to-end encryption (E2EE) determines who signs and whether the Gateway can read the content.
 
 | Goal | What to use | How to enable it |
 | --- | --- | --- |
 | Protect the connection to the Gateway | Hybrid TLS 1.3 key exchange | Use a TLS client that offers `X25519MLKEM768`. |
 | Keep the prompt and output private from the Gateway | X-Wing encryption and a model-signed receipt | Enable E2EE v4 and choose an ML-DSA algorithm. |
-| Verify the exchange with the Gateway | A Gateway-signed receipt | Leave E2EE disabled and choose an ML-DSA algorithm. The Gateway can read the request and response. |
+| Verify the exchange with the Gateway | A Gateway-signed receipt | Leave E2EE off and choose an ML-DSA algorithm. The Gateway can read the request and response. |
 
-The TLS handshake happens before you send an HTTP request. Choosing a signing algorithm in the SDK does not change the negotiated TLS group.
+Hybrid TLS works with either receipt type. Choosing a signing algorithm in the SDK does not change the TLS key exchange.
 
 ## Post-quantum TLS
 
@@ -20,14 +20,16 @@ A compatible client and the Gateway can negotiate [`X25519MLKEM768`](https://www
 
 ### Check the negotiated key exchange
 
-Set `API_HOST` to the hostname from your Gateway URL, without the scheme or path. Run this command with an OpenSSL build that supports the hybrid group. No API key is needed.
+Set `API_HOST` to the hostname in the [inference API base URL](/api-reference/introduction). Omit `https://` and `/v1`. Use an OpenSSL build that supports `X25519MLKEM768`. You don't need an API key.
 
 ```bash
 openssl s_client -connect "${API_HOST}:443" -servername "${API_HOST}" \
   -verify_hostname "${API_HOST}" -verify_return_error -brief </dev/null
 ```
 
-Check that certificate verification succeeds and the negotiated group is `X25519MLKEM768`. TLS 1.3 and the cipher suite alone do not tell you which key exchange was used. This command checks one OpenSSL connection. To require hybrid TLS in your application, configure its TLS stack to allow only the required group and check what it negotiates.
+Check that certificate verification succeeds and the **negotiated group** is `X25519MLKEM768`. The TLS version and cipher suite alone cannot confirm hybrid key exchange.
+
+This checks only the OpenSSL connection. If your application requires hybrid TLS, configure its TLS client to allow only `X25519MLKEM768` and verify the negotiated group.
 
 ### Verify the Gateway identity
 
@@ -37,26 +39,33 @@ Hybrid key exchange protects the connection keys. The Gateway can still authenti
 
 ## Supported endpoints
 
-Choose either `ml-dsa-65` or `ml-dsa-87` for the following Gateway routes. The E2EE setting determines which party signs the receipt.
+The same endpoints support `ml-dsa-65` and `ml-dsa-87`.
 
-| POST endpoint | E2EE off · Gateway signature | E2EE v4 · model signature |
+| POST endpoint | Gateway signs (E2EE off) | Model signs (E2EE v4) |
 | --- | --- | --- |
-| `/v1/chat/completions` | JSON and streaming | JSON and streaming |
+| `/v1/chat/completions` | Yes | Yes |
 | `/v1/embeddings` | Yes | Yes |
 | `/v1/rerank` | Yes | Yes |
 | `/v1/score` | Yes | Yes |
 | `/v1/images/generations` | Yes | Yes |
-| `/v1/completions` | JSON and streaming | No |
-| `/v1/responses` | JSON and streaming | No |
-| `/v1/messages` | JSON and streaming | No |
+| `/v1/completions` | Yes | No |
+| `/v1/responses` | Yes | No |
+| `/v1/messages` | Yes | No |
 
-The Text Completions endpoint requires a model with `attestation_supported=true` in the [model catalog](/cloud/models). For encrypted image generation, request `response_format: "b64_json"`. Multipart uploads such as `/v1/images/edits` and `/v1/audio/transcriptions` do not support either ML-DSA receipt mode.
+Chat Completions, Text Completions, Responses and Messages support both streaming and non-streaming responses. For streams, [verify the receipt](#verify-the-completed-response) after the final event.
+
+- For **Text Completions**, choose a model with `attestation_supported=true` in the [model catalog](/cloud/models).
+- **Encrypted image generation** requires `response_format: "b64_json"`.
+- **Multipart uploads** such as `/v1/images/edits` and `/v1/audio/transcriptions` do not support ML-DSA receipts.
 
 ## SDK quick start
 
-Start with the [SDK setup and chat inputs](/cloud/verification/verify-with-sdk). For Python, install the optional PQ dependencies with `pip install 'nearai-inference-sdk[pq]'`. Use a client configured for E2EE v4, the default version when encryption is enabled.
+These examples encrypt a non-streaming chat request and verify the model's receipt. Start with the [SDK setup and chat inputs](/cloud/verification/verify-with-sdk) and your existing API key.
 
-Use your existing API key and chat inputs. In Go and Rust, start with your usual client options with OHTTP disabled. Each example encrypts a non-streaming request and verifies the model receipt. To request a Gateway receipt instead, set `e2ee` to `false` (`E2EE` in Go) and keep the same signing algorithm. Enabling E2EE alone keeps the classical signing default.
+- In **Python**, install the optional dependencies with `pip install 'nearai-inference-sdk[pq]'`.
+- In **Go and Rust**, use your usual client options with OHTTP disabled.
+
+Choose `ml-dsa-65` or `ml-dsa-87` explicitly. Enabling E2EE alone uses v4 by default and keeps classical signatures.
 
 <CodeGroup>
 ```typescript JavaScript
@@ -108,6 +117,8 @@ let id = completion["id"].as_str().ok_or("missing response ID")?;
 client.verify_response(id).await?;
 ```
 </CodeGroup>
+
+To get a **Gateway-signed receipt** instead, set `e2ee` to `false` (`E2EE` in Go) and keep the same signing algorithm.
 
 For encrypted requests outside Chat Completions, use `client.fetch` in JavaScript, `client.send` in Python or Rust, or `client.HTTPClient()` in Go. Send the exact model name and omit `stream`.
 
