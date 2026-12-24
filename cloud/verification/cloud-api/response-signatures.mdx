@@ -149,7 +149,7 @@ Use the [manual response-signature helpers](/cloud/verification/reference/respon
 Verify the Gateway with a fresh client nonce. For a model receipt, request NEAR model evidence for the exact model and reject a missing or empty `model_attestations[]`.
 
 - **Manual verification.** If your policy requires every candidate to pass, verify the entire list before sending the request. Keep the verified reports and record which signer you selected.
-- **Encrypted ML-DSA in the SDK.** The SDK stops at the first eligible candidate that passes verification. It retains that model’s evidence for the receipt. If your policy requires checking every candidate, perform that check separately.
+- **Encrypted ML-DSA in the SDK.** The SDK verifies each eligible report independently and randomly selects a replica from those that pass. It uses the selected replica’s ML-DSA key to verify the receipt. If no report passes, the SDK stops before inference.
 
 After fetching the signature, check its `signature_kind` against the evidence retained before inference.
 

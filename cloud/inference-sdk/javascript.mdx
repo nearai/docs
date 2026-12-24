@@ -152,7 +152,7 @@ console.log("Verified signer:", verified.signatureKind);
 
 End-to-end encryption is disabled by default. Set `e2ee: true` to encrypt Chat requests to a verified NEAR model key and decrypt the response automatically. Starting in `@nearai/inference-sdk` `0.4.0`, enabling E2EE defaults to whole-body Padme-padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) with authenticated stream termination; pass `e2eeVersion: 3` explicitly when targeting a v3-only endpoint. For manual v4 requests across gateway endpoints (`/v1/chat/completions`, `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations`), use `prepareE2eeV4Request()`. Leave E2EE disabled for other models and APIs.
 
-Set `signingAlgo: 'ml-dsa-65'` or `signingAlgo: 'ml-dsa-87'` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway and selects the first eligible model report that passes verification. With E2EE off, it verifies only the Gateway.
+Set `signingAlgo: 'ml-dsa-65'` or `signingAlgo: 'ml-dsa-87'` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway, checks every eligible model report, and randomly selects a verified replica for the session. With E2EE off, it verifies only the Gateway.
 
 For process-scoped model keys with Ed25519 or ECDSA, see
 [E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).

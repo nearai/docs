@@ -214,8 +214,8 @@ mismatches without falling back to default-mode evidence. It pins that verified
 public key for encryption and model-signed receipt verification.
 
 Ephemeral sessions use the configured attestation TTL (one hour by default).
-For Ed25519 and ECDSA, the SDK checks candidates independently and randomly
-selects a verified key. A malformed response envelope or a response without
+For Ed25519, ECDSA, and ML-DSA, the SDK verifies every eligible report
+independently and randomly selects a verified key for the session. A malformed response envelope or a response without
 any eligible keys stops the request before inference.
 
 A stale-key response or a 429/503 response with
@@ -267,7 +267,7 @@ For X-Wing encryption and a receipt signed by the model, enable E2EE v4 and
 select `ml-dsa-65` or `ml-dsa-87`. Enabling E2EE alone keeps the classical
 default used in the walkthrough below.
 
-With ML-DSA, the SDK selects the [first eligible model key that passes verification](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection).
+The SDK uses [both keys from the selected replica](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection) for encryption and receipt verification.
 If the key is stale or its replica is unavailable, the SDK returns the error
 even when retries are enabled. [Make a new inference call to try another key](/cloud/guides/post-quantum-cryptography#encrypted-request-recovery).
 
@@ -646,7 +646,7 @@ For **ML-DSA**, the SDK selects an ephemeral model key on all five endpoints. Se
 - Requests must carry a `client_unix_secs` timestamp within `+/- 300 s` of proxy time.
 - For classical suites, each proxy process atomically deduplicates `(canonical_reply_public_key, request_nonce_16)` for `660 s` (failing closed under capacity without evicting live entries) and rejects replays with HTTP `400` (`error.code = "e2ee_replay"`). Nonces are released only on guaranteed pre-execution refusals (validation errors, upstream connect refusals, or pre-execution `429`/`503` backpressure), never on ambiguous post-dispatch failures. Replay deduplication is enforced per proxy process.
 - Unsupported options (`return_token_ids`, `return_prompt_text`, or any non-null `prompt_logprobs`) return `400 Bad Request`.
-- Before encrypting to a model public key, verify the attestation report and its fresh client nonce against hardware attestation. Select a model key only from reports accepted by your policy. The ML-DSA SDK flow uses the first eligible verified candidate. See [Verification](/cloud/verification).
+- Before encrypting to a model public key, verify the attestation report and its fresh client nonce against hardware attestation. Select a model key only from reports accepted by your policy. See [Verification](/cloud/verification).
 
 ---
 

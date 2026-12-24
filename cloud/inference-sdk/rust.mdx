@@ -159,7 +159,7 @@ Set `e2ee: true` to encrypt Chat requests to a verified model key and decrypt th
 
 E2EE requires a NEAR vLLM model with attestation enabled. Other providers use Gateway-only verification; set `e2ee: false` for those models.
 
-Set `signing_algo: SigningAlgo::MlDsa65` or `signing_algo: SigningAlgo::MlDsa87` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway and selects the first eligible model report that passes verification. With E2EE off, it verifies only the Gateway.
+Set `signing_algo: SigningAlgo::MlDsa65` or `signing_algo: SigningAlgo::MlDsa87` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway, checks every eligible model report, and randomly selects a verified replica for the session. With E2EE off, it verifies only the Gateway.
 
 For process-scoped model keys with Ed25519 or ECDSA, see
 [E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).

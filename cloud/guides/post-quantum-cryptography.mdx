@@ -145,7 +145,9 @@ The SDK verifies Intel TDX evidence for the Gateway and Intel TDX or [AMD SEV-SN
 With an empty cache, the SDK makes two requests to `/v1/attestation/report`, each with a fresh nonce.
 
 1. **Verify the Gateway** before sending your API key. When TLS pinning is enabled, the SDK checks the Gateway's TLS public key against this report.
-2. **Verify the model** using the exact model ID and `key_mode=ephemeral`. The SDK selects the first eligible report that passes verification. It uses the X-Wing key for encryption and the ML-DSA key from the same report for response verification.
+2. **Verify the model** using the exact model ID and `key_mode=ephemeral`. The SDK verifies every eligible replica independently, discards failed reports, and randomly selects one of the verified replicas. If none pass, the request fails before inference.
+
+For example, if replicas A and C pass and B fails, the SDK chooses between A and C. It uses the selected replica’s X-Wing key to encrypt the request and the ML-DSA key from the same report to verify the response signature.
 
 Reuse the client to cache verified model evidence and a TLS-pinned Gateway session for 60 minutes by default. Clients without TLS pinning verify the Gateway on every encrypted request attempt. Set the attestation cache lifetime to zero to disable reuse.
 
@@ -180,7 +182,7 @@ For encrypted ML-DSA requests, the SDK retires the selected key and returns the 
 - HTTP 409 with `error.code = "stale_model_key"`
 - HTTP 429 or 503 with `error.code = "ephemeral_replica_unavailable"`
 
-Even with automatic retries enabled, you must make a new inference call to try another key. On that call, the SDK verifies another candidate from the cached report without extending its expiry. It fetches fresh evidence if no eligible candidate remains or the cache expires.
+Even with automatic retries enabled, you must make a new inference call to try another key. On that call, the SDK selects another verified replica from the cache without extending the session lifetime. It fetches fresh evidence if no eligible candidate remains or the cache expires.
 
 Ordinary rate limits and other 429 or 503 responses keep the current key and follow your retry settings.
 
