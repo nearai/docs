@@ -159,6 +159,8 @@ For process-scoped model keys with E2EE v4, see
 
 `InferenceClient` verifies the Gateway before sending your API key. For supported NEAR models it also verifies every returned model report, even when E2EE is disabled. Call `verifyResponse()` after a completion to check the signature against the exact request and response bytes captured by the client.
 
+SDK v0.5.0 and later automatically verify [AMD SEV-SNP model reports](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports). When preparing [embedded reports](/cloud/inference-sdk/widget/embedded#show-amd-and-intel-model-attestations), keep each replica's `deployment.runtimeMeasurements.snpLaunchMeasurement` when present.
+
 ```js
 const receipt = await client.verifyResponse(completion.id);
 console.log(`Verified ${receipt.signatureKind} response.`);

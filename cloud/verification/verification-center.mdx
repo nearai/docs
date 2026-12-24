@@ -47,21 +47,24 @@ When both services were checked, use the **Model Verification** and **Gateway Ve
 | Field | Description |
 | --- | --- |
 | **Status** | `Verified` when the evidence passed verification. |
-| **TCB status** | The Intel trusted computing base status reported for the platform, for example `UpToDate`. |
+| **TCB status** | The trusted computing base status for the CPU platform. For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), `UpToDate` means the firmware and microcode meet the SDK's minimum versions. |
 | **Signing algorithm** | The algorithm of the key that signs replies from this component, `ED25519` or `ECDSA`. |
 | **Deployment policy** | `Measurements verified` for measurement consistency checks. `Verified` when deployment provenance was also verified. |
 
 ### Signing identity
 
-**Signing address** and **Signing public key** identify the key that this component uses to sign replies. These values are bound to the hardware quote, so a verified quote ties the key to the attested environment. Use them to match the signer of a [response signature](/cloud/verification/cloud-api/response-signatures).
+**Signing address** and **Signing public key** identify the key that this component uses to sign replies. The verified hardware evidence ties the signing identity to the attested environment. Use it to match the signer of a [response signature](/cloud/verification/cloud-api/response-signatures).
 
 ### Evidence sections
 
 Expand a section to inspect and copy the evidence behind the result.
 
 <AccordionGroup>
-  <Accordion title="TDX Attestation (Intel)">
-    The Intel TDX quote and the values it commits to: request nonce, report data, event log, OS image hash, compose hash, app compose, and any Intel security advisories. Links open Intel's TDX documentation and the [Intel TDX Explorer](https://proof.t16z.com/), where you can check the quote independently. See [Quote, nonce, and signer bindings](/cloud/verification/reference/quote-nonce-signer) for how these values are checked.
+  <Accordion title="CPU Attestation (AMD SEV-SNP)">
+    Look for the AMD logo and **SNP launch measurement**. This measurement identifies the initial state of the virtual machine. You can also inspect the **Raw attestation**, request nonce, and compose hash. See [AMD SEV-SNP model reports](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) for the checks the SDK performs.
+  </Accordion>
+  <Accordion title="CPU Attestation (Intel TDX)">
+    Look for the Intel logo and **OS image hash**. The viewer shows **Raw attestation** for a dstack report or **Quote** and **Event log** for a standalone quote. You can inspect a standalone quote in the [Intel TDX Explorer](https://proof.t16z.com/). See [Quote, nonce, and signer bindings](/cloud/verification/reference/quote-nonce-signer) for how the SDK checks these values.
   </Accordion>
   <Accordion title="GPU Attestation (NVIDIA)">
     When the model supplies GPU evidence, NVIDIA's Remote Attestation Service verifies it and your browser checks the signed result against NVIDIA's public keys. The section lists the nonce, GPU architecture, evidence list, and raw payload.
