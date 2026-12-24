@@ -57,7 +57,7 @@ NEAR AI Cloud supports two authenticated E2EE protocol versions for both Ed25519
 - **Version 4 (`X-Encryption-Version: 4`, default in SDK `0.4.0+`)**: Wraps the entire request JSON body in a single Padme-padded `encrypted_request` envelope, rejects unknown outer fields, enforces `+/- 300 s` timestamp freshness and replay deduplication, derives a per-execution symmetric response key from the request ECDH shared secret and a fresh 16-byte `response_salt`, encrypts whole JSON responses into `encrypted_response` and whole SSE chunks into `encrypted_event`, and authenticates terminal SSE state with `encrypted_end` or `encrypted_abort` before `data: [DONE]`.
 - **Version 3 (`X-Encryption-Version: 3`, legacy opt-in)**: Encrypts individual request and response fields: request fields use per-field AAD bound to the reply public key, while responses are encrypted to the reply public key with empty AAD. Legacy v3 remains supported for v3-only endpoints and pre-`0.4.0` SDK releases.
 
-Both versions support the following classical suites. The unreleased [post-quantum profiles](#post-quantum-profiles) use v4 only.
+Both versions support the following classical suites. The [post-quantum profiles](#post-quantum-profiles) use v4 only.
 
 | Signing algorithm | Suite ID | Canonical reply public key used in AAD | Key exchange and AEAD |
 | --- | --- | --- | --- |
@@ -264,9 +264,9 @@ To implement the protocol directly, see the [ephemeral model key wire contract](
 ### Post-quantum profiles
 
 <Note>
-  These profiles are **unreleased**. Enabling E2EE or selecting ephemeral
-  keys alone keeps the classical signing algorithm. The [step-by-step guide](#step-by-step-guide)
-  uses classical keys.
+  Select an ML-DSA signing algorithm explicitly. Enabling E2EE or choosing
+  ephemeral keys alone keeps the classical default used in the
+  [step-by-step guide](#step-by-step-guide).
 </Note>
 
 For a compatible model, select one profile for the entire request. Both use
@@ -285,8 +285,9 @@ Sizes refer to decoded bytes. Neither profile is the default.
    for the exact model with a fresh 32-byte nonce and your chosen
    `signing_algo`. Verify the quote and workload policy. Check that its
    64-byte `report_data` matches the SHA-512 commitment to the profile,
-   `encryption_public_key`, `signing_public_key`, model, optional TLS
-   binding and your nonce. Keep the original signing key for verification.
+   `encryption_public_key`, `signing_public_key`, model and your nonce.
+   Use the wire format with no model TLS fingerprint for Gateway requests.
+   Keep the original signing key for verification.
 2. **Encrypt the request.** Use the verified X-Wing public key. Keep
    `X-Encryption-Version` at `4`, set `X-Key-Mode` to `ephemeral` and
    set `X-Signing-Algo` to the same profile. For these profiles,
@@ -316,8 +317,7 @@ sequence determines the per-frame nonce. Each response blob encodes
 `response_salt_16 || ciphertext || tag_16` in hex. There is no nonce field.
 
 The Gateway supports Chat Completions (JSON and streaming), embeddings,
-reranking, scoring and image generation with compatible models. Direct
-requests also support text completions, including streaming.
+reranking, scoring and image generation with compatible models.
 
 Configure the Gateway `InferenceClient` with E2EE v4 and an explicit signing
 algorithm. Both ML-DSA profiles use X-Wing and select an ephemeral model key
@@ -406,12 +406,9 @@ candidate from the cached report without extending the original expiry. It
 fetches fresh evidence if no eligible candidate remains or the cache expires.
 Ordinary rate limits and unclassified 429 or 503 responses keep the current key.
 
-**TLS binding.** Omit the model TLS fingerprint when routing through the
-Gateway. For a direct request with TLS binding, use a transport pinned to the
-expected SHA-256 digest of the peer's public key (SPKI) and request
-`include_tls_fingerprint=true`. Browsers cannot check the live peer SPKI.
-Use the Node entry point for Gateway TLS pinning in JavaScript. These
-profiles do not support OHTTP.
+**Gateway TLS binding.** The TLS connection terminates at the Gateway.
+For TLS pinning in JavaScript, use the Node.js entry point. Browsers cannot
+inspect the peer certificate. Neither post-quantum profile supports OHTTP.
 
 **Browser verification.** If CORS blocks access to attestation collateral,
 [configure the affected verification service](https://github.com/nearai/inference-sdk/blob/main/js/docs/verification-guide.md#configure-attestation-service-urls)
@@ -776,7 +773,7 @@ Because v4 encrypts the full inner JSON request body, tool definitions (`tools`)
 
 The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signature/{id}` to retrieve a `provider_tee` receipt where available.
 
-| Gateway endpoint | Ed25519 or ECDSA receipt | [ML-DSA-65 or ML-DSA-87](#post-quantum-profiles) receipt (unreleased) |
+| Gateway endpoint | Ed25519 or ECDSA receipt | [ML-DSA-65 or ML-DSA-87](#post-quantum-profiles) receipt |
 | --- | --- | --- |
 | `POST /v1/chat/completions` (JSON or SSE) | Yes | Yes |
 | `POST /v1/embeddings` | No | Yes |
@@ -786,7 +783,7 @@ The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signatur
 
 For **Ed25519 or ECDSA**, ephemeral model keys are optional for Chat Completions only. For the other four endpoints, use `prepareE2eeV4Request` (JavaScript), `prepare_e2ee_v4_request` (Python or Rust), or `PrepareE2EEV4Request` (Go).
 
-For **ML-DSA (unreleased)**, the SDK selects an ephemeral model key on all five endpoints. For non-chat requests, send the exact model name and omit `stream`. Use `client.fetch` (JavaScript), `client.send` (Python or Rust), or `client.HTTPClient()` (Go). Read the full response, then pass the decrypted response’s `id` to the same verification method you use for chat. A missing receipt leaves the result unverified.
+For **ML-DSA**, the SDK selects an ephemeral model key on all five endpoints. For non-chat requests, send the exact model name and omit `stream`. Use `client.fetch` (JavaScript), `client.send` (Python or Rust), or `client.HTTPClient()` (Go). Read the full response, then pass the decrypted response’s `id` to the same verification method you use for chat. A missing receipt leaves the result unverified.
 
 - **Rerank** sorts results by descending `relevance_score` and applies `top_n` and `return_documents: false` inside the TEE before encryption.
 - **Image Generations** requires `response_format: "b64_json"`. The image count appears in plaintext `usage.images` while image bytes stay inside `encrypted_response`.
