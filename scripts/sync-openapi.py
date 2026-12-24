@@ -9,7 +9,7 @@ path, which puts Admin first. Listing endpoints explicitly keeps a sensible orde
 import json, os, sys, urllib.request
 from openapi_contract import (
     HTTP_METHODS, normalize_contract, prune_components, used_tags, validate_contract,
-    update_legacy_descriptions,
+    update_attestation_description,
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,19 +17,8 @@ SRC = os.environ.get("OPENAPI_URL", "https://cloud-api.near.ai/api-docs/openapi.
 SPEC = "api-reference/openapi.json"
 TAG_ORDER = [  # unlisted tags are appended alphabetically
     "Chat", "Responses", "Models", "Images", "Audio", "Rerank", "Score", "Decisions",
-    "Privacy", "Attestation", "Users", "Organizations",
-    "Organization Members", "Invitations", "Workspaces", "Usage", "Reporting",
-    "Billing", "Staking Farm", "Services", "Health", "Feature Requests",
+    "Privacy", "Attestation", "Health",
 ]
-# These endpoints remain in the live schema until their planned removal, but
-# should not be introduced to new API Reference readers.
-EXCLUDED_TAGS = {"Conversations", "Files"}
-EXCLUDED_OPERATIONS = {
-    ("get", "/v1/responses/{response_id}"),
-    ("delete", "/v1/responses/{response_id}"),
-    ("post", "/v1/responses/{response_id}/cancel"),
-    ("get", "/v1/responses/{response_id}/input_items"),
-}
 # Administrative and internal operations are not part of the published reference.
 EXCLUDED_PATH_PREFIXES = ("/v1/admin/", "/v1/internal/")
 EXCLUDED_PATHS = {"/v1/check_api_key"}
@@ -43,7 +32,7 @@ CP_DIR = "cloud-platform-reference"
 CP_INTRO = "api-reference/cloud-platform/introduction"
 CP_TAG_ORDER = [  # unlisted tags are appended alphabetically
     "Authentication", "Account", "Organizations", "Members", "Invitations",
-    "Workspaces", "API keys", "Usage", "Billing", "Reporting tokens", "Services",
+    "Workspaces", "API keys", "Usage", "Billing", "Services",
 ]
 
 os.chdir(ROOT)
@@ -57,7 +46,6 @@ if CLOUD_PLATFORM:
     except (OSError, ValueError) as e:
         sys.exit(f"cannot read CP_SPEC_FILE: {type(e).__name__}")
     SPEC, TAG_ORDER = CP_SPEC, CP_TAG_ORDER
-    EXCLUDED_TAGS, EXCLUDED_OPERATIONS = set(), set()
     spec["servers"] = [{"url": "https://cloud-platform.near.ai", "description": "NEAR AI Cloud Platform"}]
 else:
     spec = json.load(urllib.request.urlopen(SRC))
@@ -86,24 +74,13 @@ for path in list(spec["paths"]):
     if path in EXCLUDED_PATHS or path.startswith(EXCLUDED_PATH_PREFIXES):
         del spec["paths"][path]
 
-for path, path_item in list(spec["paths"].items()):
-    for method in HTTP_METHODS:
-        operation = path_item.get(method)
-        if operation and (
-            set(operation.get("tags", ())) & EXCLUDED_TAGS
-            or (method, path) in EXCLUDED_OPERATIONS
-        ):
-            del path_item[method]
-    if not any(method in path_item for method in HTTP_METHODS):
-        del spec["paths"][path]
-
-# Drop tags that only the excluded operations used.
+# Drop tags that only the excluded paths used.
 dropped_tags = tags_before - used_tags(spec)
 if "tags" in spec:
     spec["tags"] = [t for t in spec["tags"] if t.get("name") not in dropped_tags]
 
 if not CLOUD_PLATFORM:
-    update_legacy_descriptions(spec)
+    update_attestation_description(spec)
 
 normalize_contract(spec)
 # Keep only schemas reachable from remaining paths and security schemes in use.
