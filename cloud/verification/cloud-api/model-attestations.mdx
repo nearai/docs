@@ -82,6 +82,31 @@ When `dstack_attestation` is absent, verify each standalone TDX quote as follows
 5. When GPU evidence is present, follow [GPU evidence verification](/cloud/verification/reference/quote-nonce-signer#verify-gpu-evidence-when-present).
 6. Apply your own allowlist and provenance policy to the verified measurements.
 
+## Multiple candidates and one signing address
+
+The gateway can return more than one entry in `model_attestations[]` for a single model ID. That is expected when several attested instances can serve the same model during load balancing or rotation. Each row is a separate candidate: verify every row and keep every result that passes your policy. In an application, use [Verify with the SDK](/cloud/verification/verify-with-sdk) or the [Inference SDK](/cloud/inference-sdk).
+
+Verified reports can share the same `signing_address` and `signing_algo` while differing in `instance_id` and measured configuration (`app_compose` / MRCONFIGID). On **2026-12-01**, keyless `GET /v1/attestation/report` with `provider=near` and `x-no-aliasing: true` returned:
+
+| Model ID | Rows | Signing addresses | Notes |
+| --- | ---: | --- | --- |
+| `Qwen/Qwen3.8-27B-abliterated` | 1 | One `ecdsa` address | Single candidate. |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated` | 2 | Both rows shared one `ecdsa` address and the same `signing_algo` | Different `instance_id` values and different measured configuration (`app_compose` / MRCONFIGID). |
+
+```bash
+NONCE="$(openssl rand -hex 32)"
+
+curl --fail-with-body -G 'https://cloud-api.near.ai/v1/attestation/report' \
+  --data-urlencode 'model=deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated' \
+  --data-urlencode 'provider=near' \
+  --data-urlencode "nonce=${NONCE}" \
+  --data-urlencode 'signing_algo=ecdsa' \
+  -H 'Accept: application/json' \
+  -H 'x-no-aliasing: true' | jq '.model_attestations | length'
+```
+
+The command returns how many candidates the endpoint listed. Matching a `provider_tee` receipt to the signer selected before inference is defined in [Match preflight evidence](/cloud/verification/cloud-api/response-signatures#match-preflight-evidence).
+
 ## Relationship to NEAR AI Cloud gateway TLS
 
 The browser or client connection is to `cloud-api.near.ai`. Verify its TLS endpoint binding against `gateway_attestation`. See [NEAR AI Cloud gateway TLS connection binding](/cloud/verification/cloud-api/tls).
