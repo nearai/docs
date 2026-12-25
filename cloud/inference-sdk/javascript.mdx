@@ -150,14 +150,20 @@ console.log("Verified signer:", verified.signatureKind);
 
 ## E2EE
 
-End-to-end encryption is disabled by default. Set `e2ee: true` to encrypt Chat requests to a verified NEAR model key and decrypt the response automatically. Starting in `@nearai/inference-sdk` `0.4.0`, enabling E2EE defaults to whole-body Padme-padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) with Ed25519 (default) or ECDSA and authenticated stream termination; pass `e2eeVersion: 3` explicitly when targeting a v3-only endpoint. For manual v4 requests across Gateway endpoints (`/v1/chat/completions`, `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations`), use `prepareE2eeV4Request()`. Leave E2EE disabled for other models and APIs.
+End-to-end encryption is off by default. Set `e2ee: true` to encrypt requests to a verified model key and decrypt responses automatically. In SDK v0.6.0, this works with `client.chat.completions.create()`, `client.embeddings.create()` and `client.images.generate()`.
 
-For process-scoped model keys with E2EE v4, see
+Ed25519 is the default signing algorithm. Since SDK v0.4.0, enabling E2EE selects [protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) by default. It pads the whole request with Padme and authenticates the end of a stream. Set `e2eeVersion: 3` only for Chat Completions on a v3-only endpoint with Ed25519 or ECDSA.
+
+For manual v4 requests with Ed25519 or ECDSA, including Rerank and Score, use `prepareE2eeV4Request()`.
+
+Set `signingAlgo: 'ml-dsa-65'` or `signingAlgo: 'ml-dsa-87'` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway, checks every eligible model report, and randomly selects a verified replica for the session. With E2EE off, it verifies only the Gateway.
+
+For process-scoped model keys with Ed25519 or ECDSA, see
 [E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).
 
 ## Verification
 
-`InferenceClient` verifies the Gateway before sending your API key. For supported NEAR models it also verifies every returned model report, even when E2EE is disabled. Call `verifyResponse()` after a completion to check the signature against the exact request and response bytes captured by the client.
+`InferenceClient` verifies the Gateway before sending your API key. With the default Ed25519 settings, it also verifies all returned reports for supported NEAR models. Call `verifyResponse()` after a completion to check the signature against the exact request and response bytes captured by the client.
 
 ```js
 const receipt = await client.verifyResponse(completion.id);
@@ -241,7 +247,7 @@ const client = new InferenceClient({
 The Chat and `verifyResponse()` calls stay the same. Before sending Chat, the SDK verifies the Gateway's signed OHTTP configuration; a missing or invalid configuration blocks the request. OHTTP encapsulates the exchange to the Gateway, while E2EE encrypts supported Chat fields to the verified model key.
 
 <Note>
-  OHTTP does not support `signingAlgo: 'ecdsa'` or System One. The endpoint must expose `/ohttp` at the same origin.
+  OHTTP requires Ed25519 and does not support System One. The endpoint must expose `/ohttp` at the same origin.
 </Note>
 
 ## Examples and reference

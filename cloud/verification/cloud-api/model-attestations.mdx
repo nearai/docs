@@ -3,7 +3,7 @@ title: "NEAR Model Attestations"
 description: "Verify the NEAR model-attestation report returned through the NEAR AI Cloud gateway."
 ---
 
-Before sending a prompt, the SDK checks the NEAR model service's hardware evidence. The evidence you need for each check depends on what you want to verify.
+For model-signed responses, the SDK checks the NEAR model service's hardware evidence before sending a prompt. [Plaintext ML-DSA requests](/cloud/guides/post-quantum-cryptography#gateway-signatures-without-e2ee) verify the Gateway alone.
 
 | What you want to verify | Evidence to use |
 | --- | --- |
@@ -34,7 +34,7 @@ The response includes gateway evidence and NEAR model-report candidates in `mode
 
 For [ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys), add `key_mode=ephemeral` to the model evidence request and keep `include_tls_fingerprint=false`. Require `key_mode` to be `ephemeral` and `model_name` to match the requested canonical model ID. Verify each candidate independently using the [ephemeral report binding](/cloud/verification/reference/quote-nonce-signer#ephemeral-model-reports). Discard invalid candidates and stop if no verified key remains.
 
-For Chat Completions, the SDK selects a verified model public key and sends it in `X-Model-Pub-Key`. For an ephemeral key, the SDK also sends `X-Key-Mode: ephemeral` with the E2EE v4 Chat request. Keep the signing identity from that report with the request. A later `provider_tee` receipt must match that identity.
+For Ed25519 and ECDSA Chat Completions, the SDK sends the selected model public key in `X-Model-Pub-Key`. For ML-DSA, the header carries a [routing identifier](/cloud/guides/post-quantum-cryptography#protocol-reference-for-manual-clients) derived from both public keys, the algorithm and the model ID. The SDK sends `X-Key-Mode: ephemeral` for ephemeral keys. A later `provider_tee` receipt must match the selected signing identity.
 
 `provider=near` selects the source of reports for this attestation request. The later completion follows its own provider routing.
 
@@ -50,7 +50,8 @@ If `dstack_attestation` is present, use the [SDK](/cloud/verification/verify-wit
 | `request_nonce` | Match the echoed nonce to the client nonce and verify its binding in the signed report. |
 | `report_data` | When present, compare this copy with the signed report data. |
 | `signing_address` and `signing_algo` | Model signing identity and its algorithm. |
-| `signing_public_key` | Model public key used by the E2EE flow. With `signing_algo=ed25519` it is the Ed25519 key for the default E2EE flow; with `ecdsa` it is the secp256k1 key for ECDSA E2EE. |
+| `signing_public_key` | The model's Ed25519, secp256k1 or ML-DSA public key for verifying the receipt. |
+| `encryption_public_key` | X-Wing encryption key for ML-DSA profiles. Verify both keys against the same report. |
 | `nvidia_payload` | NVIDIA GPU evidence, when present. |
 | `info.tcb_info.app_compose` | Raw configuration string. Match its SHA-256 digest to the compose hash in the verified evidence. `tcb_info` can itself be JSON text. |
 
@@ -74,7 +75,7 @@ When `dstack_attestation` is absent, verify each standalone TDX quote as follows
 1. Verify `intel_quote` with an Intel DCAP quote verifier and apply your TCB and advisory policy.
 2. Read report data from the verified quote. For default mode, require it to bind the client-generated nonce and `signing_address`; require `request_nonce` to match the client nonce. When `report_data` is present, require it to match the verified quote. Interpret the address using `signing_algo`.
 
-   For an explicit ephemeral request, instead require the dedicated binding of mode, requested algorithm, full canonical public key, expected canonical model ID, and nonce. See [Ephemeral model reports](/cloud/verification/reference/quote-nonce-signer#ephemeral-model-reports). Do not choose the layout from unsigned metadata or accept default-mode evidence as a fallback.
+   For ephemeral keys, verify the requested algorithm, all required public keys, exact model ID and nonce against the [ephemeral report binding](/cloud/verification/reference/quote-nonce-signer#ephemeral-model-reports). Reject a mismatch without falling back to the default layout.
 
 3. Replay `event_log` as described in [Replay the RTMR3 event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) and require the resulting RTMR3 to equal the RTMR3 in the verified quote.
 4. [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement) against the raw `info.tcb_info.app_compose` string. If `tcb_info` is JSON text, decode it first.
@@ -87,7 +88,7 @@ The browser or client connection is to `cloud-api.near.ai`. Verify its TLS endpo
 
 ## Verify a signed response
 
-For a `provider_tee` receipt, the SDK verifies the signature and exact bytes against the signer selected for the request. The result includes every previously verified model report with that signing address and algorithm. A `gateway` receipt uses the previously verified Gateway signing key. See [response signatures](/cloud/verification/cloud-api/response-signatures).
+For a `provider_tee` receipt, the SDK checks the signature and exact bytes against the selected signer. With ML-DSA, the result includes only the selected model report. With Ed25519 or ECDSA, it includes all verified reports matching that signer. A `gateway` receipt uses the previously verified Gateway signing key. See [response signatures](/cloud/verification/cloud-api/response-signatures).
 
 ## Other provider documentation
 

@@ -159,16 +159,18 @@ Set `e2ee: true` to encrypt Chat requests to a verified model key and decrypt th
 
 E2EE requires a NEAR vLLM model with attestation enabled. Other providers use Gateway-only verification; set `e2ee: false` for those models.
 
-For process-scoped model keys with E2EE v4, see
+Set `signing_algo: SigningAlgo::MlDsa65` or `signing_algo: SigningAlgo::MlDsa87` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway, checks every eligible model report, and randomly selects a verified replica for the session. With E2EE off, it verifies only the Gateway.
+
+For process-scoped model keys with Ed25519 or ECDSA, see
 [E2EE v4 with ephemeral model keys](/cloud/guides/e2ee-chat-completions#e2ee-v4-with-ephemeral-model-keys).
 
 ## Verification
 
-The client verifies the Gateway before sending credentials. By default, it pins metadata, model evidence, inference, and receipt requests to the verified Gateway TLS identity. For supported models, it verifies every returned model report before sending the prompt.
+The client verifies the Gateway before sending credentials. By default, it pins metadata, model evidence, inference, and receipt requests to the verified Gateway TLS identity. With the default Ed25519 settings, it also verifies all returned reports for supported NEAR models.
 
 Response-signature verification is explicit: call `client.verify_response(id).await?` after receiving the completion. The client retains the exact request and response bytes automatically, including encrypted wire bytes when E2EE is enabled.
 
-For a model-signed receipt (`provider_tee`), `verified.attestations` contains every verified model report matching the signer. See [Verification](/cloud/inference-sdk#verification) for receipt IDs and signature kinds.
+For a model-signed receipt (`provider_tee`), `verified.attestations` contains the selected report for ML-DSA or all verified reports matching the signer for Ed25519 and ECDSA. See [Verification](/cloud/inference-sdk#verification) for receipt IDs and signature kinds.
 
 Response records expire 60 minutes after the full response is read, by default. Verify each response before its record expires.
 
@@ -196,7 +198,7 @@ let client = InferenceClient::with_options(InferenceClientOptions {
 Use these options in the completion example above. E2EE is configured independently. Missing or invalid Gateway OHTTP evidence blocks Chat.
 
 <Note>
-  OHTTP does not support `SigningAlgo::Ecdsa` or System One. The endpoint must expose `/ohttp` at the same origin.
+  OHTTP requires Ed25519 and does not support System One. The endpoint must expose `/ohttp` at the same origin.
 </Note>
 
 ## Examples and reference
