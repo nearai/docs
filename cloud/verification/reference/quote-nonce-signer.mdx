@@ -82,10 +82,12 @@ Use `jq -j`: `jq -r` appends a newline and produces a different hash. For a gate
 
 ## Replay the RTMR3 event log
 
-Decode `event_log` if it is a JSON string. Start with 48 zero bytes and replay every entry with `imr` equal to `3`, in order.
+Decode `event_log` if it is a JSON string. Each entry must include a `digest` string, which may be empty. Both `event_payload` and `digest` accept an optional `0x` or `0X` prefix.
+
+Start with 48 zero bytes and replay every entry with `imr` equal to `3`, in order.
 
 1. Require the dstack runtime event type `0x08000001`. Reject event names containing `:`, the field separator.
-2. Compute `SHA-384(event_type as 4 little-endian bytes || ":" || event as UTF-8 || ":" || hex-decoded event_payload)`. If the entry includes a nonempty `digest`, check it against this value.
+2. Compute `SHA-384(event_type as 4 little-endian bytes || ":" || event as UTF-8 || ":" || hex-decoded event_payload)`. If `digest` is nonempty, check it against this value.
 3. Extend the register with the computed digest using `RTMR3 = SHA-384(RTMR3 || digest)`.
 
 The first `system-ready` event marks the end of boot. Require this marker. Read `app-id`, `instance-id`, `mr-kms`, `os-image-hash`, and `compose-hash` only before it. Reject repeated boot fields, even if the values agree.
@@ -143,22 +145,30 @@ def _signing_identity(report):
 BOOT_FIELDS = {"app-id", "instance-id", "mr-kms", "os-image-hash", "compose-hash"}
 
 
+def _hex_bytes(value):
+    if value.startswith(("0x", "0X")):
+        value = value[2:]
+    return unhexlify(value)
+
+
 def replay_rtmr3(event_log, compose_hash):
     rtmr3 = bytes(48)
     boot = {}
     ready = False
     for event in _json(event_log):
+        if not isinstance(event.get("digest"), str):
+            raise ValueError("event digest must be a string")
         if event["imr"] != 3:
             continue
         name = event["event"]
         if event["event_type"] != 0x08000001 or ":" in name:
             raise ValueError("invalid dstack runtime event")
-        payload = unhexlify(event.get("event_payload", "").removeprefix("0x"))
+        payload = _hex_bytes(event.get("event_payload", ""))
         digest = hashlib.sha384(
             struct.pack("<I", event["event_type"]) + b":"
             + name.encode("utf-8") + b":" + payload
         ).digest()
-        if event["digest"] and unhexlify(event["digest"].removeprefix("0x")) != digest:
+        if event["digest"] and _hex_bytes(event["digest"]) != digest:
             raise ValueError(f"digest mismatch for event {name}")
         rtmr3 = hashlib.sha384(rtmr3 + digest).digest()
 
@@ -283,6 +293,7 @@ export function replayRtmr3(eventLog, composeHash) {
   const boot = new Map();
   let ready = false;
   for (const event of parse(eventLog)) {
+    if (typeof event.digest !== 'string') throw new Error('event digest must be a string');
     if (event.imr !== 3) continue;
     const name = event.event;
     if (event.event_type !== 0x08000001 || name.includes(':')) {

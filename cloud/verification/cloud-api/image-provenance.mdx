@@ -43,7 +43,7 @@ For a manual implementation:
 
 ## Images deployed by Compose Manager
 
-The SDK authenticates the Compose Manager action log during model attestation. For Intel TDX models, it also checks that the model and manager agree on MRTD, RTMR0–2, and the boot measurements for `app-id`, `mr-kms`, and `os-image-hash`.
+When the SDK verifies Compose Manager evidence supplied with a model report, it authenticates the manager's action log. Starting with v0.6.0, the SDK also compares boot measurements for Intel TDX models. The model and manager must agree on MRTD, RTMR0–2, `app-id`, `mr-kms`, and `os-image-hash`.
 
 The log records deployment requests. To check the images in a request, fetch the deployment file and verify its image provenance.
 

@@ -192,7 +192,7 @@ See the [SDK overview](/cloud/inference-sdk#verification) for receipt IDs and si
 
 ### Browser verification
 
-The browser SDK contacts Intel, AMD, and NVIDIA directly by default. If CORS blocks a request or you hit a vendor rate limit, route requests for the affected service through the NEAR AI proxy.
+Starting with v0.6.0, the browser SDK contacts Intel, AMD, and NVIDIA directly by default. If CORS blocks a request or you hit a vendor rate limit, use the verifier factories below to route requests for the affected service through the NEAR AI proxy.
 
 ```js
 import {
