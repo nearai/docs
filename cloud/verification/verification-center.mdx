@@ -19,7 +19,7 @@ The page uses the NEAR AI inference SDK to check evidence for the following serv
 | **Gateway** | The NEAR AI Cloud gateway that receives requests. See [Gateway attestation](/cloud/verification/cloud-api/gateway-attestation). |
 | **Model** | The Trusted Execution Environment (TEE) that runs the model, including its GPUs. See [Model attestations](/cloud/verification/cloud-api/model-attestations). |
 
-Model evidence is checked only for models whose attestation format the SDK supports. For other models the page verifies the Gateway and tells you that model verification is not yet supported.
+For a model link, the page uses model metadata to determine whether it can check model evidence. If the metadata indicates that model attestation is unsupported, a successful Gateway check shows **Gateway verified** and explains that model execution is not attested.
 
 ## Read the overall result
 
@@ -29,9 +29,9 @@ For a model link, look at the badge beside the model name. With a reply link, al
 
 | What you see | Meaning |
 | --- | --- |
-| **Verified** beside the model name | The model and Gateway hardware evidence passed verification. |
+| **Verified** beside the model name | The Gateway and model hardware checks passed. The standalone page requires verified GPU evidence for each model report. |
 | **Verified** on the **Response** card | The receipt signature is valid and its signer matches verified evidence. **Signature scope** identifies the signer as **Model TEE** or **Cloud gateway**. |
-| **Gateway verified** | The hardware evidence covers only the Gateway. With a verified Gateway receipt, the **Response** card also identifies the Gateway as the signer. |
+| **Gateway verified** | A green badge means the page verified only the Gateway hardware. An amber badge means the Gateway passed but model verification failed or could not be completed. Open **Model Verification** to see why. With a verified Gateway receipt, the **Response** card also identifies the Gateway as the signer. |
 | **Response partially verified** | The Gateway signed the receipt. Open **Technical details** to see whether the signed text also identifies the model. |
 | **Unable to verify** | The page could not retrieve the evidence it needed or match the signer. See [Troubleshooting](#troubleshooting). |
 | **Verification needs attention** | A check failed or the verification link is invalid. Read the error for the affected check. |
@@ -47,21 +47,24 @@ When both services were checked, use the **Model Verification** and **Gateway Ve
 | Field | Description |
 | --- | --- |
 | **Status** | `Verified` when the evidence passed verification. |
-| **TCB status** | The Intel trusted computing base status reported for the platform, for example `UpToDate`. |
+| **TCB status** | The trusted computing base status for the CPU platform. For [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports), the SDK reports `UpToDate` when the reported, committed, and launch TCB levels meet its firmware and microcode minimums. |
 | **Signing algorithm** | The algorithm of the key that signs replies from this component, `ED25519` or `ECDSA`. |
-| **Deployment policy** | `Measurements verified` for measurement consistency checks. `Verified` when deployment provenance was also verified. |
+| **Deployment policy** | The standalone page shows `Measurements verified` after checking measurement consistency. The [embedded viewer](/cloud/inference-sdk/widget/embedded) shows `Verified` when the application reports that its deployment verifier accepted the deployment. The verifier may have checked only a measurement allowlist, so the label alone does not establish image provenance. |
 
 ### Signing identity
 
-**Signing address** and **Signing public key** identify the key that this component uses to sign replies. These values are bound to the hardware quote, so a verified quote ties the key to the attested environment. Use them to match the signer of a [response signature](/cloud/verification/cloud-api/response-signatures).
+The hardware evidence binds the signing identity to the attested environment. Match the **Signing algorithm** and **Signing address** in the verified evidence to the signer in the [response receipt](#verify-a-reply). For Ed25519, the address is the public key. Model reports may also show a separate **Signing public key** field. Gateway reports omit this field.
 
 ### Evidence sections
 
 Expand a section to inspect and copy the evidence behind the result.
 
 <AccordionGroup>
-  <Accordion title="TDX Attestation (Intel)">
-    The Intel TDX quote and the values it commits to: request nonce, report data, event log, OS image hash, compose hash, app compose, and any Intel security advisories. Links open Intel's TDX documentation and the [Intel TDX Explorer](https://proof.t16z.com/), where you can check the quote independently. See [Quote, nonce, and signer bindings](/cloud/verification/reference/quote-nonce-signer) for how these values are checked.
+  <Accordion title="CPU Attestation (AMD SEV-SNP)">
+    Look for the AMD logo and **SNP launch measurement**. This measurement identifies the initial state of the virtual machine. You can inspect the **Raw attestation** and request nonce. The page also shows the compose hash when available. See [AMD SEV-SNP model reports](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports) for the checks the SDK performs.
+  </Accordion>
+  <Accordion title="CPU Attestation (Intel TDX)">
+    Look for the Intel logo. The page shows **OS image hash** when the report includes it. It shows **Raw attestation** for a dstack report or **Quote** and **Event log** for a standalone quote. You can inspect a standalone quote in the [Intel TDX Explorer](https://proof.t16z.com/). See [Quote, nonce, and signer bindings](/cloud/verification/reference/quote-nonce-signer) for how the SDK checks standalone quotes.
   </Accordion>
   <Accordion title="GPU Attestation (NVIDIA)">
     When the model supplies GPU evidence, NVIDIA's Remote Attestation Service verifies it and your browser checks the signed result against NVIDIA's public keys. The section lists the nonce, GPU architecture, evidence list, and raw payload.
@@ -118,7 +121,7 @@ If the signer cannot be matched, its key may have rotated since the reply. Verif
 | *The verification service is rate limited (HTTP 429)* | Wait and select **Verify Again**. |
 | *The response receipt is invalid* | Open a new verification link from the application that sent the request. |
 | *Hardware evidence is unavailable* | Evidence could not be retrieved. Try again later. |
-| *This model does not expose an attestation format supported by this SDK* | Only the Gateway can be verified for this model. |
+| *The Gateway environment is verified. Model execution is not attested.* | The check covers the Gateway only. To verify model execution, choose a model that supports model attestation. |
 | *Hardware evidence failed verification* | The evidence did not pass a check. Treat the model property as unverified. |
 
 ## Next steps

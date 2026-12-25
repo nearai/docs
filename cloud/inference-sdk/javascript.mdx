@@ -168,6 +168,8 @@ console.log(`Verified ${receipt.signatureKind} response.`);
   `verifyResponse()` is explicit. For a streaming completion, consume the entire stream first, then call it with the completion ID so the SDK can verify the exact response bytes.
 </Note>
 
+Use SDK v0.5.0 or later for automatic verification of [AMD SEV-SNP model reports](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports). When preparing [embedded reports](/cloud/inference-sdk/widget/embedded#show-amd-and-intel-model-attestations), keep each replica's `deployment.runtimeMeasurements.snpLaunchMeasurement` when present.
+
 ### Set a TCB policy
 
 By default, the SDK accepts the Intel TCB statuses `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised`. To require `UpToDate`, apply a policy to both the Gateway and model evidence:
