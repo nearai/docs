@@ -70,7 +70,7 @@ Both directions reject non-contributory (all-zero) X25519 shared secrets before 
 
 The ECDH key derivation, reply public key in the associated data (AAD), and explicit response nonce below apply to Ed25519 and ECDSA. The [post-quantum profiles](/cloud/guides/post-quantum-cryptography#protocol-reference-for-manual-clients) use the same v4 frames with different key derivation, AAD and wire encoding.
 
-In v4, the outer HTTP JSON body is restricted to a strict allowlist (unknown top-level keys return `400 Bad Request`):
+The Gateway returns `400 Bad Request` for v4 requests with unknown top-level JSON keys.
 
 | Gateway endpoints | Allowed outer JSON keys |
 | --- | --- |
@@ -636,7 +636,9 @@ The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signatur
 | `POST /v1/score` | No | Yes |
 | `POST /v1/images/generations` | Yes | Yes |
 
-For **Ed25519 or ECDSA**, ephemeral model keys are optional for Chat Completions only. For the other four endpoints, use `prepareE2eeV4Request` (JavaScript), `prepare_e2ee_v4_request` (Python or Rust), or `PrepareE2EEV4Request` (Go).
+SDK v0.6.0 has built-in methods for Chat Completions, Embeddings and Image Generation.
+
+With **Ed25519 or ECDSA**, you can opt in to ephemeral model keys for Chat Completions only. For manual v4 requests, including Rerank and Score, use `prepareE2eeV4Request` (JavaScript), `prepare_e2ee_v4_request` (Python or Rust), or `PrepareE2EEV4Request` (Go).
 
 For **ML-DSA**, the SDK selects an ephemeral model key on all five endpoints. See [how to verify the completed response](/cloud/guides/post-quantum-cryptography#verify-the-completed-response).
 

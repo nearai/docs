@@ -32,7 +32,7 @@ For `gateway_attestation`:
 2. Read `report_data` and measurements from the **verified quote**. Compare the HTTP response's `request_nonce` and `report_data` with the nonce and report data you verified; reject missing or mismatched values.
 3. Check the [signer and nonce binding](/cloud/verification/reference/quote-nonce-signer#read-near-report-data) for the requested algorithm. For ML-DSA, verify the full public key in the binding and derive the signing address from that key.
 4. Replay `event_log` as described in [Replay the RTMR3 event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) and require the result to equal the RTMR3 in the verified quote.
-5. Obtain the raw `info.tcb_info.app_compose` string. If `tcb_info` is JSON text, decode it first. Hash `app_compose` without parsing or reserializing it, and require the quote's 48-byte MRCONFIGID to equal `01`, then that SHA-256 hash, then 15 zero bytes. See [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement).
+5. [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement) against the raw `info.tcb_info.app_compose` string. If `tcb_info` is JSON text, decode it first.
 6. When a TLS fingerprint was requested, verify its binding as part of the [NEAR AI Cloud gateway TLS flow](/cloud/verification/cloud-api/tls).
 7. Apply your accepted measurement and image-provenance policy.
 

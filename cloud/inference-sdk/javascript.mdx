@@ -150,7 +150,11 @@ console.log("Verified signer:", verified.signatureKind);
 
 ## E2EE
 
-End-to-end encryption is disabled by default. Set `e2ee: true` to encrypt Chat requests to a verified NEAR model key and decrypt the response automatically. Starting in `@nearai/inference-sdk` `0.4.0`, enabling E2EE defaults to whole-body Padme-padded [E2EE protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) with authenticated stream termination; pass `e2eeVersion: 3` explicitly when targeting a v3-only endpoint. For manual v4 requests across gateway endpoints (`/v1/chat/completions`, `/v1/embeddings`, `/v1/rerank`, `/v1/score`, and `/v1/images/generations`), use `prepareE2eeV4Request()`. Leave E2EE disabled for other models and APIs.
+End-to-end encryption is off by default. Set `e2ee: true` to encrypt requests to a verified model key and decrypt responses automatically. In SDK v0.6.0, this works with `client.chat.completions.create()`, `client.embeddings.create()` and `client.images.generate()`.
+
+Ed25519 is the default signing algorithm. Since SDK v0.4.0, enabling E2EE selects [protocol v4](/cloud/guides/e2ee-chat-completions#encryption-protocol) by default. It pads the whole request with Padme and authenticates the end of a stream. Set `e2eeVersion: 3` only for Chat Completions on a v3-only endpoint with Ed25519 or ECDSA.
+
+For manual v4 requests with Ed25519 or ECDSA, including Rerank and Score, use `prepareE2eeV4Request()`.
 
 Set `signingAlgo: 'ml-dsa-65'` or `signingAlgo: 'ml-dsa-87'` for [post-quantum inference](/cloud/guides/post-quantum-cryptography#sdk-quick-start). With E2EE v4, the SDK verifies the Gateway, checks every eligible model report, and randomly selects a verified replica for the session. With E2EE off, it verifies only the Gateway.
 
@@ -191,6 +195,41 @@ For Node, import from `@nearai/inference-sdk/node`. It verifies the Gateway TLS 
 Response records expire 60 minutes after the full response is read by default. Verify with the same client before the record expires or you call `clearResponseCache()`.
 
 See the [SDK overview](/cloud/inference-sdk#verification) for receipt IDs and signature kinds, or [Verification](/cloud/verification) for custom policies.
+
+### Browser verification
+
+Starting with v0.6.0, the browser SDK contacts Intel, AMD, and NVIDIA directly by default. If CORS blocks a request or you hit a vendor rate limit, use the verifier factories below to route requests for the affected service through the NEAR AI proxy.
+
+```js
+import {
+  InferenceClient,
+  createDefaultAmdCpuVerifier,
+  createDefaultIntelCpuVerifier,
+  createDefaultNvidiaGpuVerifier,
+} from '@nearai/inference-sdk';
+
+const proxy = 'https://cloud.near.ai/api/proxy';
+const cpu = {
+  intel: createDefaultIntelCpuVerifier({
+    pccsUrl: `${proxy}/pccs`,
+  }),
+  amd: createDefaultAmdCpuVerifier({
+    kdsUrl: `${proxy}/kds`,
+  }),
+};
+const gpu = {
+  nvidia: createDefaultNvidiaGpuVerifier({
+    nrasUrl: `${proxy}/nras/v3/attest/gpu`,
+    jwksUrl: `${proxy}/nras/.well-known/jwks.json`,
+  }),
+};
+
+const client = new InferenceClient({
+  apiKey,
+  gatewayVerification: { verifiers: { cpu } },
+  modelVerification: { verifiers: { cpu, gpu } },
+});
+```
 
 ## OHTTP
 
