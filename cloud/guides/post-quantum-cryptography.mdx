@@ -65,7 +65,8 @@ The same endpoints support `ml-dsa-65` and `ml-dsa-87`.
 Chat Completions, Text Completions, Responses and Messages support both streaming and non-streaming responses. For streams, [verify the receipt](#verify-the-completed-response) after the final event.
 
 - For **Text Completions**, choose a model with `attestation_supported=true` in the [model catalog](/cloud/models).
-- **Encrypted image generation** requires `response_format: "b64_json"`.
+- **Embeddings** require ML-DSA for receipt verification with or without E2EE.
+- **Image Generation** requires ML-DSA for plaintext Gateway receipts. With E2EE v4, the model can also sign with Ed25519 or ECDSA. Encrypted requests require `response_format: "b64_json"`.
 - **Multipart uploads** such as `/v1/images/edits` and `/v1/audio/transcriptions` do not support ML-DSA receipts.
 
 ## SDK quick start
