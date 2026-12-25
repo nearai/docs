@@ -192,23 +192,29 @@ See the [SDK overview](/cloud/inference-sdk#verification) for receipt IDs and si
 
 ### Browser verification
 
-The browser SDK contacts Intel, AMD, and NVIDIA directly. If CORS blocks Intel collateral or NVIDIA GPU attestation requests, route those requests through the NEAR AI proxy. This configuration still fetches AMD collateral and NVIDIA signing keys directly.
+The browser SDK contacts Intel, AMD, and NVIDIA directly by default. If CORS blocks a request or you hit a vendor rate limit, route requests for the affected service through the NEAR AI proxy.
 
 ```js
 import {
   InferenceClient,
+  createDefaultAmdCpuVerifier,
   createDefaultIntelCpuVerifier,
   createDefaultNvidiaGpuVerifier,
 } from '@nearai/inference-sdk';
 
+const proxy = 'https://cloud.near.ai/api/proxy';
 const cpu = {
   intel: createDefaultIntelCpuVerifier({
-    pccsUrl: 'https://cloud.near.ai/api/proxy/pccs',
+    pccsUrl: `${proxy}/pccs`,
+  }),
+  amd: createDefaultAmdCpuVerifier({
+    kdsUrl: `${proxy}/kds`,
   }),
 };
 const gpu = {
   nvidia: createDefaultNvidiaGpuVerifier({
-    nrasUrl: 'https://cloud.near.ai/api/proxy/nras/v3/attest/gpu',
+    nrasUrl: `${proxy}/nras/v3/attest/gpu`,
+    jwksUrl: `${proxy}/nras/.well-known/jwks.json`,
   }),
 };
 
