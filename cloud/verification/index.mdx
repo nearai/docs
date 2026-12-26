@@ -7,6 +7,8 @@ description: "Learn why to verify an AI request, what to check, and how verifica
 
 Before sending private data to an AI service, you may want to check that it runs on protected hardware. After it answers, you may also want to check that the reply matches what a verified service signed. Verification lets your application perform these checks as part of a request.
 
+TEE attestation is one of four ways to build verifiable AI, alongside zero-knowledge proofs, signed outputs and re-execution. For how they compare, see [What is verifiable AI?](https://near.ai/verifiable-ai)
+
 ## What are you checking?
 
 The **Gateway** receives your API request and forwards it. The **model service** runs inference and produces the answer. Each service has its own evidence.
