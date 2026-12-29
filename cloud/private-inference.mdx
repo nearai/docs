@@ -4,9 +4,11 @@ description: "See where your prompt is processed, what the Gateway can read, and
 icon: "lock"
 ---
 
-Private inference protects your data while a model generates a reply. When you choose a **Confidential TEE** model, NEAR AI Cloud runs the Gateway and the model node in separate trusted execution environments (TEEs). Each TEE uses hardware to isolate the service's memory from the host operating system.
+When you ask a model to summarize a confidential contract, HTTPS protects the text on its way to the server. Private inference uses hardware to protect the text while the model processes it.
 
 ## How private inference works
+
+When you choose a **Confidential TEE** model, NEAR AI Cloud runs the Gateway and the model node in separate trusted execution environments (TEEs).
 
 ```mermaid
 ---
@@ -34,18 +36,26 @@ The Gateway checks your API key and routes your request to a node serving the mo
 
 The path after the Gateway depends on the [model tier](/cloud/models). **3P Confidential TEE** models run in a third-party provider's TEE. **Incognito** models run on the provider's infrastructure outside a TEE. For both tiers, the Inference SDK's built-in verification covers only the Gateway.
 
+## What does a TEE protect?
+
+On a conventional server, a host administrator can inspect a virtual machine's memory. While the model is processing your contract, that memory can contain the full text.
+
+In a TEE, the processor encrypts the virtual machine's private memory and isolates it from the host. The software inside the virtual machine can read the contract. An administrator inspecting that memory from the host cannot.
+
+On NEAR AI model nodes, Intel TDX or AMD SEV-SNP protects the virtual machine. NVIDIA Confidential Computing extends that protection to the GPU and encrypts data as it moves between the CPU and GPU.
+
 ## Who can read your prompt?
 
-With HTTPS alone, the Gateway decrypts your request inside its TEE before forwarding it. Both the Gateway and the model service can read your prompt and reply.
+With HTTPS alone, the Gateway decrypts your request inside its TEE before forwarding it. Both the Gateway software and the model service can read the contract and the resulting summary.
 
 To keep messages private from the Gateway, enable [end-to-end encryption (E2EE)](/cloud/guides/e2ee-chat-completions) for a supported NEAR AI model. Your app encrypts the prompt with the model's verified public key. The inference proxy decrypts it inside the model node and encrypts the reply for your app. The Gateway can still see the model ID it needs for routing.
 
 ## What can you verify?
 
-Before sending a prompt, your app can verify the hardware behind the [Gateway](/cloud/verification/cloud-api/gateway-attestation) and the [NEAR AI model node](/cloud/verification/cloud-api/model-attestations). Model nodes use Intel TDX or AMD SEV-SNP for CPU isolation and NVIDIA Confidential Computing for GPU isolation.
+Before sending the contract, your app can check the **attestation reports** from the [Gateway](/cloud/verification/cloud-api/gateway-attestation) and the [NEAR AI model node](/cloud/verification/cloud-api/model-attestations). Each hardware-signed report links the service's public keys to cryptographic fingerprints of its deployment. Your app can compare these fingerprints, called *measurements*, with those of [deployments you trust](/cloud/verification/reference/verification-policy).
 
-Each service provides a hardware-signed **attestation report** that ties its public keys to the configuration running in the TEE. With [TLS connection binding](/cloud/verification/cloud-api/tls), your app can also confirm that its HTTPS connection reaches the Gateway it verified.
+With [TLS connection binding](/cloud/verification/cloud-api/tls), your app can confirm that its HTTPS connection reaches the same Gateway it verified.
 
-After receiving a signed reply, your app can verify the [response signature](/cloud/verification/cloud-api/response-signatures) against the exact request and response. If you need proof from the model node, check that the signer matches the model's attested signing key. A Gateway signature authenticates only the Gateway's record.
+If the reply is signed, your app can check the [response signature](/cloud/verification/cloud-api/response-signatures) against the exact request and response to detect changes. To confirm that the model service signed the summary, verify the signature with its attested signing key. A Gateway signature authenticates only the Gateway's record.
 
 See [Verify with the SDK](/cloud/verification/verify-with-sdk) for a complete example and [Post-quantum cryptography](/cloud/guides/post-quantum-cryptography) for additional encryption and signature options.
