@@ -636,6 +636,8 @@ The Gateway supports encrypted requests on five endpoints. Use `GET /v1/signatur
 | `POST /v1/score` | No | Yes |
 | `POST /v1/images/generations` | Yes | Yes |
 
+For embeddings, the model signs Ed25519 and ECDSA receipts with or without E2EE. With ML-DSA, the model signs the receipt for encrypted requests and the Gateway signs it for plaintext requests.
+
 SDK v0.6.0 has built-in methods for Chat Completions, Embeddings and Image Generation.
 
 With **Ed25519 or ECDSA**, you can opt in to ephemeral model keys for Chat Completions only. For manual v4 requests, including Rerank and Score, use `prepareE2eeV4Request` (JavaScript), `prepare_e2ee_v4_request` (Python or Rust), or `PrepareE2EEV4Request` (Go).
