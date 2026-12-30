@@ -1,5 +1,6 @@
 ---
 title: "Private Inference"
+sidebarTitle: "Overview"
 description: "Follow a prompt through NEAR AI Cloud, see who can read it, and learn how to verify the reply."
 icon: "lock"
 ---
@@ -33,6 +34,8 @@ flowchart LR
 
     app --> api --> proxy --> engine --> gpu
 ```
+
+[Explore the interactive architecture →](/cloud/architecture)
 
 The Gateway checks your API key and routes the request to a node serving your model. The inference proxy passes the prompt to the inference engine, which runs the model on the GPU. The summary travels back along the same path.
 

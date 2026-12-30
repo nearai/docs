@@ -58,6 +58,7 @@
             "group": "Private Inference",
             "pages": [
               "cloud/private-inference",
+              "cloud/architecture",
               {
                 "group": "Staking for Inference",
                 "icon": "coins",
