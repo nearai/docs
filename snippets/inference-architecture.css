@@ -1,6 +1,3 @@
-.inference-verification .mermaid > svg {
-  margin-inline: auto;
-}
 html:has(.inference-dialog[open]) {
   overflow: hidden;
 }

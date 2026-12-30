@@ -1,88 +1,74 @@
 ---
 title: "Private Inference"
 sidebarTitle: "Overview"
-description: "Follow a confidential contract from your app to the model and verify the summary."
+description: "How NEAR AI protects prompts and responses while a model runs."
 icon: "lock"
 mode: "wide"
 ---
 
 import { InferenceDiagram } from "/snippets/inference-diagram.jsx"
 
+## What is private inference?
+
+Imagine asking an AI model to summarize a confidential contract. HTTPS protects the contract on its way to the server. Once it arrives, the model needs to read it. Can the server operator read it too?
+
+The work a model does to turn your input into an answer is called **inference**. With **private inference**, the model can read the contract and write the summary without exposing either to the server operator.
+
+## How does it work?
+
+NEAR AI runs models labeled **Confidential TEE** in a protected part of the server called a **trusted execution environment (TEE)**. Inside the TEE, the model can read the contract in plain text. A server administrator looking at the same memory from outside the TEE sees encrypted data.
+
+Intel TDX or AMD SEV-SNP protects the virtual machine that runs the model. NVIDIA Confidential Computing protects the GPU and encrypts data as it moves between the CPU and GPU.
+
+The hardware can also produce evidence of what's running inside the TEE. Your app can check that evidence before it sends the contract. This is called **remote attestation**.
+
 ## Where does your request go?
+
+Your app sends the request to the **Gateway**, which checks your API key and routes the request to a **model node**. The Gateway and the model node run in separate TEEs.
+
+On the model node, the inference proxy passes the contract to the inference engine. The model runs on the GPU, and the summary travels back through the Gateway to your app.
+
+Select **Inference** and switch end-to-end encryption (E2EE) on or off to see what the Gateway can read.
 
 <InferenceDiagram />
 
-The Gateway checks your API key and routes the request to a model node. There, the inference proxy passes the contract to the inference engine, which runs the model on the GPU.
-
-For **Confidential TEE** models, the Gateway and model node run in separate trusted execution environments (TEEs). The model can read the contract in plain text inside its TEE. A host administrator inspecting the virtual machine's memory sees encrypted data.
-
-NEAR AI model nodes use Intel TDX or AMD SEV-SNP to protect the virtual machine. NVIDIA Confidential Computing protects the GPU and encrypts data moving between the CPU and GPU.
-
 ## Who can read your prompt?
-
-HTTPS protects the contract in transit, but the Gateway decrypts it inside its TEE. To keep the contract private from the Gateway, use [end-to-end encryption (E2EE)](/cloud/guides/e2ee-chat-completions) with a supported NEAR AI model.
 
 | Connection | Who can read the contract? |
 | --- | --- |
 | HTTPS | Your app, the Gateway and the model node |
 | HTTPS + E2EE | Your app and the model node |
 
-This table assumes the model uses no external tools. If you enable web search, the model can include details from the contract in queries it sends to the search provider, even with E2EE.
+With HTTPS alone, the secure connection from your app ends inside the Gateway's TEE. The Gateway can read the contract and the summary there.
 
-With E2EE, your app encrypts the prompt with the model's verified encryption key. The inference proxy decrypts it inside the model node and encrypts the reply for your app. The Gateway can still read the model ID it needs for routing.
+To keep both private from the Gateway, [enable E2EE](/cloud/guides/e2ee-chat-completions). Your app encrypts the contract with the model's verified public key. The proxy decrypts it inside the model node and encrypts the summary for your app. The Gateway still sees the model ID it needs for routing.
 
-Other [model tiers](/cloud/models) use a different path after the Gateway. **3P Confidential TEE** models run in a third-party provider's TEE. **Incognito** models run outside a TEE. In both cases, the Gateway can read the prompt, and the Inference SDK's built-in verification covers only the Gateway.
+This example assumes no external tools. If you enable web search, the model can send details from the contract to the search provider, even with E2EE.
 
 ## What can your app verify?
 
-A standard HTTPS client checks the server's certificate. Before sending the contract, the Inference SDK can also verify **attestation reports** from the Gateway and model node. Each report links the service's public keys to fingerprints of its deployment, called *measurements*. Your [verification policy](/cloud/verification/reference/verification-policy) determines which deployments to trust.
+**Before sending the contract**, the Inference SDK can verify attestation reports from the [Gateway](/cloud/verification/cloud-api/gateway-attestation) and [model node](/cloud/verification/cloud-api/model-attestations). Each report ties the service's public keys to fingerprints of its deployment, called *measurements*.
 
-If the summary is signed, your app can verify the signature over the request and reply using the public key from the signer's report.
+Your [verification policy](/cloud/verification/reference/verification-policy) determines which deployments to trust. For example, you can check the measurements against [Golden Measurements](https://github.com/nearai/golden-measurements), a signed catalog of approved deployments. A server-side app can also use [TLS binding](/cloud/verification/cloud-api/tls) to confirm that its connection reaches the verified Gateway.
 
-<div className="inference-verification">
+**After receiving the summary**, the SDK can use the signer's public key from the report to verify the [response signature](/cloud/verification/cloud-api/response-signatures) over the exact request and reply bytes. A Gateway signature confirms the Gateway's record of the exchange. To confirm that the model service signed it, require a model signature (`provider_tee`).
 
-```mermaid
----
-config:
-  flowchart:
-    padding: 6
-    nodeSpacing: 16
-    rankSpacing: 28
-    subGraphTitleMargin:
-      top: 4
-      bottom: 12
----
-flowchart TB
-    subgraph before["Before inference"]
-        gateway["Gateway report"] --> attest["Verify reports"]
-        model["Model report"] --> attest
-        attest --> policy["Check measurements"]
-        golden["Golden<br/>Measurements<br/>(optional)"] -.-> policy
-    end
+## Which models does this apply to?
 
-    policy --> inference["Send request<br/>and receive reply"]
+Choose **Confidential TEE** in the [model catalog](/cloud/models) to use the setup shown here.
 
-    subgraph after["After inference"]
-        signature["Fetch signature"] --> verify["Verify signature"]
-    end
+**3P Confidential TEE** models run in a third-party provider's TEE. **Incognito** models run outside a TEE. In both cases, the Gateway can read the prompt and the SDK's built-in verification covers only the Gateway.
 
-    inference --> signature
-    attest -->|Verified public key| verify
-```
+## Next steps
 
-</div>
-
-| Check | Question it answers |
-| --- | --- |
-| Attestation | Do the [Gateway](/cloud/verification/cloud-api/gateway-attestation) and [model node](/cloud/verification/cloud-api/model-attestations) keys belong to genuine TEEs? |
-| [Golden Measurements](https://github.com/nearai/golden-measurements) | Do the measurements match an approved deployment in the signed catalog? |
-| [TLS binding](/cloud/verification/cloud-api/tls) | Does this connection reach the verified Gateway? |
-| [Response signature](/cloud/verification/cloud-api/response-signatures) | Which service signed the exact bytes of this request and reply? |
-
-Use a server-side SDK for TLS binding. The browser's Fetch API does not expose the server certificate needed for this check.
-
-A Gateway signature authenticates the Gateway's record of the exchange. To confirm that the model service signed the summary, require a model signature (`provider_tee`).
-
-The [complete example of verifying a model signature](/cloud/verification/verify-with-sdk) uses the SDK's default settings. To also hide the prompt from the Gateway, [enable E2EE](/cloud/guides/e2ee-chat-completions#quick-start).
-
-See [Post-quantum cryptography](/cloud/guides/post-quantum-cryptography) for additional encryption and signature options.
+<CardGroup cols={3}>
+  <Card title="Verify with the SDK" icon="code" href="/cloud/verification/verify-with-sdk">
+    Send a chat request and check who signed the reply.
+  </Card>
+  <Card title="Enable E2EE" icon="lock" href="/cloud/guides/e2ee-chat-completions">
+    Keep prompts and replies private from the Gateway.
+  </Card>
+  <Card title="Explore verification" icon="file-check" href="/cloud/verification">
+    Learn what each check proves and how to perform it.
+  </Card>
+</CardGroup>
