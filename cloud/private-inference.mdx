@@ -1,51 +1,26 @@
 ---
 title: "Private Inference"
 sidebarTitle: "Overview"
-description: "Follow a prompt through NEAR AI Cloud, see who can read it, and learn how to verify the reply."
+description: "Follow a confidential contract from your app to the model and verify the summary."
 icon: "lock"
+mode: "wide"
 ---
 
-When you ask a model to summarize a confidential contract, HTTPS protects the text in transit. Private inference protects it in memory while the model processes it.
+import { InferenceDiagram } from "/snippets/inference-diagram.jsx"
 
 ## Where does your request go?
 
-For a **Confidential TEE** model, the Gateway and the model node run in separate trusted execution environments (TEEs).
+<InferenceDiagram />
 
-```mermaid
----
-config:
-  flowchart:
-    padding: 4
-    rankSpacing: 20
-    diagramPadding: 4
----
-flowchart LR
-    app["App"]
+The Gateway checks your API key and routes the request to a model node. There, the inference proxy passes the contract to the inference engine, which runs the model on the GPU.
 
-    subgraph gateway["Gateway TEE"]
-        api["Cloud API"]
-    end
-
-    subgraph model["Model node TEE"]
-        proxy["Proxy"]
-        engine["Engine"]
-        gpu["GPU"]
-    end
-
-    app --> api --> proxy --> engine --> gpu
-```
-
-[Explore the interactive architecture →](/cloud/architecture)
-
-The Gateway checks your API key and routes the request to a node serving your model. The inference proxy passes the prompt to the inference engine, which runs the model on the GPU. The summary travels back along the same path.
-
-Inside a TEE, the model can read the contract in plain text. A host administrator inspecting the virtual machine's memory sees encrypted data.
+For **Confidential TEE** models, the Gateway and model node run in separate trusted execution environments (TEEs). The model can read the contract in plain text inside its TEE. A host administrator inspecting the virtual machine's memory sees encrypted data.
 
 NEAR AI model nodes use Intel TDX or AMD SEV-SNP to protect the virtual machine. NVIDIA Confidential Computing protects the GPU and encrypts data moving between the CPU and GPU.
 
 ## Who can read your prompt?
 
-The Gateway decrypts HTTPS requests inside its TEE. To keep the contract private from the Gateway, use [end-to-end encryption (E2EE)](/cloud/guides/e2ee-chat-completions) with a supported NEAR AI model.
+HTTPS protects the contract in transit, but the Gateway decrypts it inside its TEE. To keep the contract private from the Gateway, use [end-to-end encryption (E2EE)](/cloud/guides/e2ee-chat-completions) with a supported NEAR AI model.
 
 | Connection | Who can read the contract? |
 | --- | --- |
@@ -63,6 +38,8 @@ Other [model tiers](/cloud/models) use a different path after the Gateway. **3P 
 A standard HTTPS client checks the server's certificate. Before sending the contract, the Inference SDK can also verify **attestation reports** from the Gateway and model node. Each report links the service's public keys to fingerprints of its deployment, called *measurements*. Your [verification policy](/cloud/verification/reference/verification-policy) determines which deployments to trust.
 
 If the summary is signed, your app can verify the signature over the request and reply using the public key from the signer's report.
+
+<div className="inference-verification">
 
 ```mermaid
 ---
@@ -92,6 +69,8 @@ flowchart TB
     inference --> signature
     attest -->|Verified public key| verify
 ```
+
+</div>
 
 | Check | Question it answers |
 | --- | --- |

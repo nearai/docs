@@ -4,10 +4,8 @@ const paths = {
   overview: {
     title: "One chat request",
     icon: "route",
-    href: "/cloud/private-inference",
-    text: "This example follows a verified chat with a NEAR AI model. With end-to-end encryption, only your app and the selected model node can read the prompt.",
-    https:
-      "HTTPS protects each connection. The Gateway can read the prompt and reply inside its TEE. Your app can still verify both deployments and check the response signature.",
+    text: "The Gateway forwards the encrypted contract to the model node and the encrypted summary back to your app.",
+    https: "With HTTPS alone, the Gateway can read both the contract and the summary inside its TEE.",
   },
   attestation: {
     title: "Attestation",
@@ -148,10 +146,12 @@ const Illustration = ({ name }) => (
 )
 
 function diagramLink(path, encrypted) {
-  const query = new URLSearchParams()
-  if (path !== "overview") query.set("focus", path)
-  if (!encrypted) query.set("e2ee", "off")
-  return "/cloud/architecture" + (query.size ? "?" + query : "")
+  const url = new URL(window.location.href)
+  if (path === "overview") url.searchParams.delete("focus")
+  else url.searchParams.set("focus", path)
+  if (encrypted) url.searchParams.delete("e2ee")
+  else url.searchParams.set("e2ee", "off")
+  return url
 }
 
 export const InferenceDiagram = () => {
@@ -480,8 +480,8 @@ export const InferenceDiagram = () => {
               <Icon name="close" />
             </button>
           ) : (
-            !current && (
-              <a className="jump" href={paths[path].href} target="_blank" rel="noopener">
+            detail.href && (
+              <a className="jump" href={detail.href} target="_blank" rel="noopener">
                 Read docs <Icon name="external" />
               </a>
             )
