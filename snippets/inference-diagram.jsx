@@ -33,7 +33,7 @@ const nodes = {
   hardware: {
     title: "Hardware verification",
     icon: "cpu",
-    text: "The SDK checks CPU evidence from Intel TDX or AMD SEV-SNP and GPU evidence from NVIDIA. These checks do not send your chat to the hardware vendors.",
+    text: "The SDK checks CPU evidence from Intel TDX or AMD SEV-SNP and verifies NVIDIA GPU evidence when present. To reject models without GPU evidence, require it in your policy. These checks do not send your chat to hardware vendors.",
   },
   golden: {
     title: "Golden Measurements",
