@@ -1,0 +1,72 @@
+---
+title: "Inference Operations"
+description: "Handle inference errors, retries, deadlines, incomplete streams, and verification failures."
+icon: "wrench"
+---
+
+Use this guide when taking an inference integration beyond its first successful request. Error responses describe a particular request; do not infer retry behavior from the HTTP status alone.
+
+## Diagnose an API failure
+
+The [Chat Completions reference](/api-reference/chat/create-chat-completion) documents these responses. Other APIs can have different contracts; check their endpoint reference as well.
+
+| Result | Action |
+| --- | --- |
+| 400: invalid request | Correct the request or select a model supporting the requested feature. Retrying unchanged input does not fix it. |
+| 401: invalid or missing key | Check the credential and intended API. Do not retry with the same invalid credential. |
+| 402: insufficient credits | Check the account balance and billing before retrying. |
+| 429 with `rate_limit_exceeded` | Reduce request pressure and retry with bounded backoff. |
+| 429 with `service_overloaded` | Use bounded backoff; reduce concurrency if failures continue. |
+| 500 or transport failure | A bounded retry may succeed, but the previous request may already have been processed. |
+
+The Python SDK exposes `ApiError`, `VerificationError`, `failure.code`, and `retryable`; `get_sdk_error()` extracts an SDK error wrapped by another client. See the [Python SDK reference](https://github.com/nearai/inference-sdk/blob/main/py/docs/api-reference.md#errors).
+
+Inspect the error type as well as the status. An unknown error is not automatically retryable. For account and billing operations, use the [Cloud Platform API](/api-reference/cloud-platform/introduction).
+
+## Bound retries
+
+Set a maximum attempt count and a total elapsed-time budget. Increase the delay between retryable failures and add random jitter so concurrent requests do not retry together. Honor a valid `Retry-After` header when present, within your deadline; do not assume every response includes one.
+
+Check your client's existing retry behavior before adding an application retry loop. Nested retries can multiply requests and exceed the intended deadline. Reuse the same request ID only as support metadata, not as an idempotency guarantee.
+
+A timeout does not prove the service did no work. Do not assume a repeated inference is free or returns identical output. Keep application tool execution separate from inference retries so an already executed action is not repeated accidentally.
+
+## Deadlines and cancellation
+
+Choose deadlines appropriate to your model and output budget. Use your client's supported timeout or cancellation mechanism; the [Go SDK](/cloud/inference-sdk/go) examples demonstrate a context deadline. Include connection setup, evidence retrieval, generation, stream consumption, and receipt verification in your application budget.
+
+When the caller cancels, stop consuming output and release client resources according to the SDK's lifecycle. Local cancellation does not establish that remote processing stopped or that no usage will be charged. Do not treat a cancelled or partially read response as verified.
+
+## Streaming and empty answers
+
+For a verified workflow, buffer output until the entire stream is consumed and response verification succeeds. Do not execute streamed tool calls before the complete arguments and required verification are available.
+
+If the connection closes early, discard the partial answer from the verified-output path. A retry is a new generation; do not concatenate it with partial text from the failed attempt.
+
+An empty answer with a length finish reason can mean the output budget was exhausted. Reasoning models can spend completion tokens on reasoning before producing visible text. Check the usage and finish reason, then adjust the budget using [Reasoning Models](/cloud/reasoning-models).
+
+## Verification failures
+
+A successful HTTP response is not a successful verification result.
+
+| Condition | Action |
+| --- | --- |
+| Evidence could not be fetched because of a temporary transport failure | Retry within a bounded budget while preserving your verification policy. |
+| Evidence, signer, signature, or connection-binding check fails | Stop the verified workflow. Do not disable the check or accept a different signer just to obtain output. |
+| Receipt temporarily unavailable | Retry receipt verification with the same client and response ID, within the client record lifetime. Do not regenerate the answer solely to fetch its receipt. |
+| Receipt remains unavailable | Treat the answer as unverified when your policy requires a receipt. |
+| Receipt verifies, but has a Gateway signer when a model signer is required | Reject it for that workflow and check the model tier and API support. |
+
+Verify before the client's response record expires or the client closes. The SDK guides describe the default record lifetime. See [Verification policy](/cloud/verification/reference/verification-policy) and [Verify with the SDK](/cloud/verification/verify-with-sdk) for the required checks.
+
+## Model limits and concurrency
+
+Use the current [model metadata](/cloud/models) to check context length, maximum output length, supported parameters, features, and modalities. Context and output limits are different from requests-per-minute, tokens-per-minute, or concurrent-request limits.
+
+The model catalog is not a promise of a fixed throughput quota. Do not copy another provider's limits or infer a guaranteed concurrency level from a successful test. Confirm the limits applicable to your account with support before planning sustained traffic. Bound your application's concurrent requests and queue length, then reduce pressure when rate-limit or overload errors occur.
+
+## Contact support without sharing sensitive content
+
+Capture the response's `X-Request-Id`, HTTP status, error type, model ID, SDK version, whether streaming was enabled, and the approximate request time. Request IDs are support metadata, not distributed tracing or deduplication guarantees. If you supply one, use a non-sensitive UUID.
+
+Do not include API keys, authorization headers, prompts, completions, or raw attestation payloads in public issue reports. For documentation problems, use [GitHub Issues](https://github.com/nearai/docs/issues). For account-specific help, use the support options available from the [Developer Dashboard](https://cloud.near.ai).
