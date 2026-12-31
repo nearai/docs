@@ -1,74 +1,120 @@
 ---
 title: "Private Inference"
 sidebarTitle: "Overview"
-description: "How NEAR AI protects prompts and responses while a model runs."
+description: "Learn how NEAR AI Cloud keeps your data private while an AI model processes your request."
 icon: "lock"
 mode: "wide"
 ---
 
 import { InferenceDiagram } from "/snippets/inference-diagram.jsx"
 
-## What is private inference?
+When you use a traditional cloud AI service, an encrypted connection protects your prompt on its way to the server. Once the service decrypts your prompt, you rely on the provider to keep it private.
 
-Imagine asking an AI model to summarize a confidential contract. HTTPS protects the contract on its way to the server. Once it arrives, the model needs to read it. Can the server operator read it too?
+**Private inference** protects your data while the model is using it. On NEAR AI Cloud, you can check that the model is running in an isolated environment before you send sensitive information.
 
-The work a model does to turn your input into an answer is called **inference**. With **private inference**, the model can read the contract and write the summary without exposing either to the server operator.
+---
 
-## How does it work?
+## What is Private Inference?
 
-NEAR AI runs models labeled **Confidential TEE** in a protected part of the server called a **trusted execution environment (TEE)**. Inside the TEE, the model can read the contract in plain text. A server administrator looking at the same memory from outside the TEE sees encrypted data.
+Suppose you ask a large language model (LLM) to summarize a confidential contract. The work the model does to turn your input into a response is called **inference**.
 
-Intel TDX or AMD SEV-SNP protects the virtual machine that runs the model. NVIDIA Confidential Computing protects the GPU and encrypts data as it moves between the CPU and GPU.
+With private inference, the model can read the contract and write the summary inside a protected part of the server. Even the people who administer the server can't read either document from outside that environment. The [architecture diagram](#architecture-overview) shows who can read the contract at each step.
 
-The hardware can also produce evidence of what's running inside the TEE. Your app can check that evidence before it sends the contract. This is called **remote attestation**.
+<CardGroup cols={3}>
+  <Card title="Data Privacy" icon="lock" horizontal>
+    Your prompt and the model's response stay isolated from other software on the server.
+  </Card>
+  <Card title="Cryptographic Verification" icon="file-check" horizontal>
+    Your application can check evidence from the hardware that runs the model.
+  </Card>
+  <Card title="GPU Acceleration" icon="gauge" horizontal>
+    The model runs on high-performance GPUs that protect your data during computation.
+  </Card>
+</CardGroup>
 
-## Where does your request go?
+---
 
-Your app sends the request to the **Gateway**, which checks your API key and routes the request to a **model node**. The Gateway and the model node run in separate TEEs.
+## How Private Inference Works
 
-On the model node, the inference proxy passes the contract to the inference engine. The model runs on the GPU, and the summary travels back through the Gateway to your app.
+### Trusted Execution Environment (TEE)
 
-Select **Inference** and switch end-to-end encryption (E2EE) on or off to see what the Gateway can read.
+A **Trusted Execution Environment (TEE)** is a part of a computer that the hardware isolates from the rest of the system. A server administrator can start or stop the machine, but can't read the data in the TEE's memory.
+
+On NEAR AI Cloud, choose a model labeled **Confidential TEE** in the [model catalog](/cloud/models). These models use two kinds of hardware protection.
+
+- **[Intel TDX](https://www.intel.com/content/www/us/en/developer/tools/trust-domain-extensions/overview.html) or [AMD SEV-SNP](/cloud/verification/cloud-api/model-attestations#amd-sev-snp-model-reports)** isolates the virtual machine that runs the model from the server's operating system.
+- **[NVIDIA Confidential Computing](https://www.nvidia.com/en-us/data-center/solutions/confidential-computing/)** protects the data as it moves to the GPU and while the GPU runs the model.
+
+How can you tell whether a remote server actually has these protections? The hardware provides signed evidence about the environment and the software running inside it. Your application can check this evidence in an [attestation report](/cloud/verification) before sending the contract.
+
+### Client-Side Encryption
+
+Your application sends requests to the **NEAR AI Cloud Gateway** at `cloud-api.near.ai`. The Gateway forwards each request to a **model node**, the server that runs the model. The Gateway and the model node run in separate TEEs.
+
+If you're using the OpenAI SDK or curl, HTTPS automatically encrypts your request on its way to the Gateway. The Gateway decrypts the request inside its TEE and forwards it over a second encrypted connection. With HTTPS alone, the Gateway software can read both the contract and the summary.
+
+To keep the contents private from the Gateway as well, enable [end-to-end encryption (E2EE)](/cloud/guides/e2ee-chat-completions). Your application adds a layer of encryption that only the model node can remove. The Gateway can forward the contract and the summary without reading either one.
+
+### The Inference Process
+
+Here's what happens when you use the [NEAR AI Inference SDK](/cloud/inference-sdk) to summarize the contract with E2EE enabled.
+
+1. **Verify the environment.** The SDK checks the Gateway and model reports and obtains a verified encryption key for the model.
+2. **Send the request.** The SDK encrypts the contract. The Gateway checks your API key and uses the model ID to route the request.
+3. **Run the model.** Inside its TEE, the model node decrypts the contract, generates the summary, and encrypts it for your application.
+4. **Receive the response.** The Gateway forwards the encrypted summary. The SDK decrypts it locally. If a signature is available, your application can also [verify the response](/cloud/verification/cloud-api/response-signatures).
+
+---
+
+## Architecture Overview
+
+The LLM Gateway connects your application to a network of private model nodes.
+
+Select **Inference** and toggle **End-to-end encryption** to see who can read “Term: 1 year”.
 
 <InferenceDiagram />
 
-## Who can read your prompt?
+### Private LLM Nodes
 
-| Connection | Who can read the contract? |
-| --- | --- |
-| HTTPS | Your app, the Gateway and the model node |
-| HTTPS + E2EE | Your app and the model node |
+Inside each node, the **inference proxy** handles requests and the **inference engine** runs the model on the GPU. With E2EE enabled, the proxy decrypts your prompt for the engine and encrypts the engine's reply before it leaves the node.
 
-With HTTPS alone, the secure connection from your app ends inside the Gateway's TEE. The Gateway can read the contract and the summary there.
+### LLM Gateway
 
-To keep both private from the Gateway, [enable E2EE](/cloud/guides/e2ee-chat-completions). Your app encrypts the contract with the model's verified public key. The proxy decrypts it inside the model node and encrypts the summary for your app. The Gateway still sees the model ID it needs for routing.
+Several nodes can serve the same model. The Gateway routes your request to a node that can process it and tracks usage for billing. With E2EE enabled, it can see the model ID and the size of the request while the contents stay encrypted.
 
-This example assumes no external tools. If you enable web search, the model can send details from the contract to the search provider, even with E2EE.
+---
 
-## What can your app verify?
+## Security Guarantees
 
-**Before sending the contract**, the Inference SDK can verify attestation reports from the [Gateway](/cloud/verification/cloud-api/gateway-attestation) and [model node](/cloud/verification/cloud-api/model-attestations). Each report ties the service's public keys to fingerprints of its deployment, called *measurements*.
+### Defense in Depth
 
-Your [verification policy](/cloud/verification/reference/verification-policy) determines which deployments to trust. For example, you can check the measurements against [Golden Measurements](https://github.com/nearai/golden-measurements), a signed catalog of approved deployments. A server-side app can also use [TLS binding](/cloud/verification/cloud-api/tls) to confirm that its connection reaches the verified Gateway.
+Hardware isolation protects your data during inference. Encryption protects it in transit. Verification lets you check the services handling your request and the reply you receive.
 
-**After receiving the summary**, the SDK can use the signer's public key from the report to verify the [response signature](/cloud/verification/cloud-api/response-signatures) over the exact request and reply bytes. A Gateway signature confirms the Gateway's record of the exchange. To confirm that the model service signed it, require a model signature (`provider_tee`).
+- **Check the environment.** Verify the [Gateway](/cloud/verification/cloud-api/gateway-attestation) and [model](/cloud/verification/cloud-api/model-attestations) reports. You can compare the software fingerprints in the reports with a signed list of approved deployments called [Golden Measurements](https://github.com/nearai/golden-measurements).
+- **Check the connection.** A server-side application can [confirm that its HTTPS connection reaches the verified Gateway](/cloud/verification/cloud-api/tls).
+- **Check the reply.** Verify the signature against the exact request and response. A Gateway signature confirms the Gateway's record of the exchange. If you need confirmation from the model service itself, require a model signature.
 
-## Which models does this apply to?
+For data that needs to stay confidential for years, see [Post-Quantum Cryptography](/cloud/guides/post-quantum-cryptography).
 
-Choose **Confidential TEE** in the [model catalog](/cloud/models) to use the setup shown here.
+### Where These Protections Apply
 
-**3P Confidential TEE** models run in a third-party provider's TEE. **Incognito** models run outside a TEE. In both cases, the Gateway can read the prompt and the SDK's built-in verification covers only the Gateway.
+The diagram shows a **Confidential TEE** model processing a chat request. Two choices affect who else can receive data from that conversation.
 
-## Next steps
+- **Model provider.** A **3P Confidential TEE** model runs in a third party's TEE. An **Incognito** model runs outside a TEE. In both cases, the Gateway can read your prompt and the SDK's built-in verification covers only the Gateway.
+- **External tools.** If you enable [web search](/cloud/guides/web-search), the model can include details from your prompt in a query sent to the search provider, even with E2EE enabled.
+
+---
+
+## Next Steps
 
 <CardGroup cols={3}>
+  <Card title="Verification" icon="file-check" href="/cloud/verification">
+    Learn what you can verify before and after a request.
+  </Card>
   <Card title="Verify with the SDK" icon="code" href="/cloud/verification/verify-with-sdk">
-    Send a chat request and check who signed the reply.
+    Send a request, verify its response, and check who signed it.
   </Card>
-  <Card title="Enable E2EE" icon="lock" href="/cloud/guides/e2ee-chat-completions">
-    Keep prompts and replies private from the Gateway.
-  </Card>
-  <Card title="Explore verification" icon="file-check" href="/cloud/verification">
-    Learn what each check proves and how to perform it.
+  <Card title="E2EE Chat Completions" icon="book-open" href="/cloud/guides/e2ee-chat-completions">
+    Encrypt prompts and replies between your application and the model.
   </Card>
 </CardGroup>
