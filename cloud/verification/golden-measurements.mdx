@@ -54,7 +54,9 @@ Read `docker_compose_file` from the verified `app_compose`. For each external im
 
 ### Check Compose Manager deployments
 
-Compose Manager can start new containers after boot. When a model report includes Compose Manager evidence, verify the manager’s quote and action log. Confirm that the model and manager reports bind the same instance ID.
+Look for `nearaidev/compose-manager` or `nearaidev/compose-manager-launcher` in the model’s verified boot Compose file. Skip this section if the deployment doesn’t use Compose Manager.
+
+If either image is present, require the manager’s quote and action log. Without both, verification of containers deployed after boot is incomplete. Verify the quote, match the action log’s hash to the hash in the quote, and confirm that the model and manager reports bind the same instance ID.
 
 1. Check the image in each `compose_manager_started` action against `images`.
 2. Group actions by file. For each file, find the latest `compose_up` or `compose_down` by timestamp. Continue with the files whose last action was `compose_up`.
