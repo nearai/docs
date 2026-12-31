@@ -34,7 +34,7 @@ For `gateway_attestation`:
 4. Replay `event_log` as described in [Replay the RTMR3 event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) and require the result to equal the RTMR3 in the verified quote.
 5. [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement) against the raw `info.tcb_info.app_compose` string. If `tcb_info` is JSON text, decode it first.
 6. When a TLS fingerprint was requested, verify its binding as part of the [NEAR AI Cloud gateway TLS flow](/cloud/verification/cloud-api/tls).
-7. Apply your accepted measurement and image-provenance policy.
+7. Compare the verified configuration with your [deployment policy](/cloud/verification/reference/verification-policy#deployment-verifiers).
 
 ## Field scope
 

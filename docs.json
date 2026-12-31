@@ -77,8 +77,7 @@
                       "cloud/verification/cloud-api/gateway-attestation",
                       "cloud/verification/cloud-api/model-attestations",
                       "cloud/verification/cloud-api/response-signatures",
-                      "cloud/verification/cloud-api/tls",
-                      "cloud/verification/cloud-api/image-provenance"
+                      "cloud/verification/cloud-api/tls"
                     ]
                   },
                   "cloud/verification/verify-with-sdk",
@@ -513,8 +512,12 @@
       "destination": "/cloud/verification"
     },
     {
+      "source": "/cloud/verification/cloud-api/image-provenance",
+      "destination": "/cloud/verification/reference/verification-policy"
+    },
+    {
       "source": "/cloud/verification/provenance",
-      "destination": "/cloud/verification"
+      "destination": "/cloud/verification/reference/verification-policy"
     }
   ]
 }

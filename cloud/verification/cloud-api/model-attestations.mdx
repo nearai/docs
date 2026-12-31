@@ -8,7 +8,7 @@ For model-signed responses, the SDK checks the NEAR model service's hardware evi
 | What you want to verify | Evidence to use |
 | --- | --- |
 | **Model service** | Hardware attestation authenticates the NEAR service's deployment measurements and signing key. Use that key to verify a [signed reply](/cloud/verification/cloud-api/response-signatures). |
-| **Proxy or inference engine image** | An optional [image provenance policy](/cloud/verification/cloud-api/image-provenance) checks each image you select. For example, `nearaidev/vllm-proxy-rs` selects the proxy. Add the engine image to check its build too. |
+| **Proxy or inference engine image** | Check each required image digest in your [deployment policy](/cloud/verification/reference/verification-policy#deployment-verifiers). A check on the proxy image covers only the proxy. |
 | **Model weights** | Weights loaded separately by the engine require evidence of their digest and a link between those weights and the running service. |
 
 The [SDK tutorial](/cloud/verification/verify-with-sdk) shows the application flow. The manual steps below request NEAR evidence explicitly with `provider=near`; support for other provider formats is separate.
@@ -54,6 +54,7 @@ If `dstack_attestation` is present, use the [SDK](/cloud/verification/verify-wit
 | `encryption_public_key` | X-Wing encryption key for ML-DSA profiles. Verify both keys against the same report. |
 | `nvidia_payload` | NVIDIA GPU evidence, when present. |
 | `info.tcb_info.app_compose` | Raw configuration string. Match its SHA-256 digest to the compose hash in the verified evidence. `tcb_info` can itself be JSON text. |
+| `compose_manager_attestation` | The [Compose Manager quote and action log](#compose-manager-evidence) for deployments after boot, when present. |
 
 ## Verify NEAR model reports
 
@@ -80,7 +81,13 @@ When `dstack_attestation` is absent, verify each standalone TDX quote as follows
 3. Replay `event_log` as described in [Replay the RTMR3 event log](/cloud/verification/reference/quote-nonce-signer#replay-the-rtmr3-event-log) and require the resulting RTMR3 to equal the RTMR3 in the verified quote.
 4. [Check the configuration measurement](/cloud/verification/reference/quote-nonce-signer#check-the-configuration-measurement) against the raw `info.tcb_info.app_compose` string. If `tcb_info` is JSON text, decode it first.
 5. When GPU evidence is present, follow [GPU evidence verification](/cloud/verification/reference/quote-nonce-signer#verify-gpu-evidence-when-present).
-6. Apply your own allowlist and provenance policy to the verified measurements.
+6. Apply your [deployment policy](/cloud/verification/reference/verification-policy#deployment-verifiers) to the verified measurements.
+
+### Compose Manager evidence
+
+The startup configuration can launch Compose Manager, which deploys other containers later. The SDK authenticates the manager’s action log by checking its hash and the request nonce against the manager’s TDX quote. For Intel TDX models, the SDK also compares the two reports’ boot measurements (MRTD and RTMR0–2), application ID, KMS measurement, and OS image hash.
+
+A `compose_up` entry records a deployment request. To check the images it names, match the Compose file’s SHA-256 digest to the action’s `file_sha256` before reading the image references. The log alone cannot establish that the deployment succeeded.
 
 ## Relationship to NEAR AI Cloud gateway TLS
 
@@ -96,4 +103,4 @@ Chutes documents its own evidence format in [TEE Evidence Verification](https://
 
 ## Continue the flow
 
-Apply any required [image-provenance policy](/cloud/verification/cloud-api/image-provenance) before sending inference. After receiving the complete response, verify its [response signature](/cloud/verification/cloud-api/response-signatures). The [overview](/cloud/verification) shows how these checks fit together.
+After receiving the complete response, verify its [response signature](/cloud/verification/cloud-api/response-signatures). The [overview](/cloud/verification) shows how these checks fit together.
