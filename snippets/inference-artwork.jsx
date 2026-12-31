@@ -134,9 +134,6 @@ export const Symbols = () => (
       <symbol id="inference-stack" viewBox="0 0 24 24">
         <path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5" />
       </symbol>
-      <symbol id="inference-catalog" viewBox="0 0 24 24">
-        <path d="M6 4H4a1.5 1.5 0 0 0-1.5 1.5v14H14m6-7V2H6v13.5h6M10 6h6m-6 4h3m2 8 2 2 5-6" />
-      </symbol>
       <symbol id="inference-down" viewBox="0 0 16 24">
         <path d="M8 1v21m-4-4 4 4 4-4" />
       </symbol>
@@ -155,88 +152,95 @@ export const Symbols = () => (
   </svg>
 )
 
-export const Routes = ({ links }) => (
-  <>
-    <svg className="routes deskOnly" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
-      <g className={links.trust}>
-        <path d="M850 46v5q0 11-11 11H242M470 46v16" />
-        <circle cx="470" cy="62" r="2.6" />
-        <polyline points="247,58 241,62 247,66" />
-      </g>
-      <g className={links.reports}>
-        <path d="M430 140v-24q0-11-11-11H281q-11 0-11-11v-2q0-10-10-10h-18" />
-        <circle cx="430" cy="140" r="3" />
-        <polyline points="247,78 241,82 247,86" />
-      </g>
-      <g className={links.modelReport}>
-        <path d="M850 140v-24q0-11-11-11H521q-11 0-11 11v22" />
-        <circle cx="850" cy="140" r="3" />
-        <polyline points="506,133 510,139 514,133" />
-      </g>
-      <g className={links.send}>
-        <path d="M240 211H369" />
-        <polyline points="362,206 369,211 362,216" />
-      </g>
-      <g className={links.reply}>
-        <path d="M241 254H370" />
-        <polyline points="248,249 241,254 248,259" />
-      </g>
-      <g className={links.routing}>
-        <path d="M570 211H699" />
-        <polyline points="692,206 699,211 692,216" />
-      </g>
-      <g className={links.returned}>
-        <path d="M571 254H700" />
-        <polyline points="578,249 571,254 578,259" />
-      </g>
-      <g className={links.signature}>
-        <path d="M470 346v50q0 11-11 11H241" />
-        <circle cx="470" cy="346" r="3" />
-        <polyline points="247,403 241,407 247,411" />
-      </g>
-      <g className={links.replicas}>
-        <path d="M570 315h52q13 0 13 13v53q0 12 12 12h115" />
-        <circle cx="570" cy="315" r="3" />
-      </g>
-    </svg>
-    <svg className="routes mobileOnly" viewBox="0 0 360 689" preserveAspectRatio="none" aria-hidden="true">
-      <g className={links.trust}>
-        <path d="M270 58v3q0 10-10 10H64q-10 0-10 10v5M90 58v13" />
-        <circle cx="90" cy="71" r="2.5" />
-        <polyline points="50,80 54,87 58,80" />
-      </g>
-      <g className={links.reports}>
-        <path d="M50 350H28q-9 0-9-9v-63q0-9 9-9h17q9 0 9-8" />
-        <polyline points="50,267 54,261 58,267" />
-      </g>
-      <g className={links.modelReport}>
-        <path d="M55 481v-5q0-8-8-8H28q-9 0-9-9v-58q0-9 9-9h21" />
-        <polyline points="42,388 49,392 42,396" />
-      </g>
-      <g className={links.send}>
-        <path d="M108 260v54" />
-        <polyline points="104,308 108,314 112,308" />
-      </g>
-      <g className={links.reply}>
-        <path d="M252 315v-54" />
-        <polyline points="248,267 252,261 256,267" />
-      </g>
-      <g className={links.routing}>
-        <path d="M108 426v54" />
-        <polyline points="104,474 108,480 112,474" />
-      </g>
-      <g className={links.returned}>
-        <path d="M252 481v-54" />
-        <polyline points="248,433 252,427 256,433" />
-      </g>
-      <g className={links.signature}>
-        <path d="M310 350h21q9 0 9-9v-63q0-9-9-9h-16q-9 0-9-8" />
-        <polyline points="302,267 306,261 310,267" />
-      </g>
-      <g className={links.replicas}>
-        <path d="M310 392h34q9 0 9 9v250q0 12-12 12H215" />
-        <circle cx="310" cy="392" r="2.6" />
-      </g>
-    </svg>
-  </>
-)
+export const Routes = ({ links, showEvidence, showReceipt }) => {
+  // Each view uses the same request and reply coordinates as the CSS grid.
+  const desktop = showEvidence ? "0 0 1000 346" : showReceipt ? "0 140 1000 300" : "0 140 1000 206"
+  const mobile = showEvidence ? "0 0 360 629" : "0 88 360 541"
+  return (
+    <>
+      <svg className="routes deskOnly" viewBox={desktop} preserveAspectRatio="none" aria-hidden="true">
+        {showEvidence && (
+          <>
+            <g className={links.trust}>
+              <path d="M685 46v5q0 11-11 11H242" />
+              <polyline points="247,58 241,62 247,66" />
+            </g>
+            <g className={links.reports}>
+              <path d="M430 140v-24q0-11-11-11H281q-11 0-11-11v-2q0-10-10-10h-18" />
+              <circle cx="430" cy="140" r="3" />
+              <polyline points="247,78 241,82 247,86" />
+            </g>
+            <g className={links.modelReport}>
+              <path d="M850 140v-24q0-11-11-11H521q-11 0-11 11v22" />
+              <circle cx="850" cy="140" r="3" />
+              <polyline points="506,133 510,139 514,133" />
+            </g>
+          </>
+        )}
+        <g className={links.send}>
+          <path d="M240 211H369" />
+          <polyline points="362,206 369,211 362,216" />
+        </g>
+        <g className={links.reply}>
+          <path d="M241 254H370" />
+          <polyline points="248,249 241,254 248,259" />
+        </g>
+        <g className={links.routing}>
+          <path d="M570 211H699" />
+          <polyline points="692,206 699,211 692,216" />
+        </g>
+        <g className={links.returned}>
+          <path d="M571 254H700" />
+          <polyline points="578,249 571,254 578,259" />
+        </g>
+        {showReceipt && (
+          <g className={links.signature}>
+            <path d="M470 346v50q0 11-11 11H241" />
+            <circle cx="470" cy="346" r="3" />
+            <polyline points="247,403 241,407 247,411" />
+          </g>
+        )}
+      </svg>
+      <svg className="routes mobileOnly" viewBox={mobile} preserveAspectRatio="none" aria-hidden="true">
+        {showEvidence && (
+          <>
+            <g className={links.trust}>
+              <path d="M180 58v3q0 10-10 10H64q-10 0-10 10v5" />
+              <polyline points="50,80 54,87 58,80" />
+            </g>
+            <g className={links.reports}>
+              <path d="M50 350H28q-9 0-9-9v-63q0-9 9-9h17q9 0 9-8" />
+              <polyline points="50,267 54,261 58,267" />
+            </g>
+            <g className={links.modelReport}>
+              <path d="M55 481v-5q0-8-8-8H28q-9 0-9-9v-58q0-9 9-9h21" />
+              <polyline points="42,388 49,392 42,396" />
+            </g>
+          </>
+        )}
+        <g className={links.send}>
+          <path d="M108 260v54" />
+          <polyline points="104,308 108,314 112,308" />
+        </g>
+        <g className={links.reply}>
+          <path d="M252 315v-54" />
+          <polyline points="248,267 252,261 256,267" />
+        </g>
+        <g className={links.routing}>
+          <path d="M108 426v54" />
+          <polyline points="104,474 108,480 112,474" />
+        </g>
+        <g className={links.returned}>
+          <path d="M252 481v-54" />
+          <polyline points="248,433 252,427 256,433" />
+        </g>
+        {showReceipt && (
+          <g className={links.signature}>
+            <path d="M310 350h21q9 0 9-9v-63q0-9-9-9h-16q-9 0-9-8" />
+            <polyline points="302,267 306,261 310,267" />
+          </g>
+        )}
+      </svg>
+    </>
+  )
+}

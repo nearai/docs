@@ -2,30 +2,31 @@ import { Routes, Symbols } from "/snippets/inference-artwork.jsx"
 
 const paths = {
   overview: {
-    title: "One chat request",
+    title: "Who can read it?",
     icon: "route",
-    text: "The Gateway forwards the encrypted contract to the model node and the encrypted summary back to your app.",
+    text: "Your app and the Model TEE can read the contract and its summary. The Gateway sees the model ID and the sizes of the encrypted messages.",
     https: "With HTTPS alone, the Gateway can read both the contract and the summary inside its TEE.",
   },
   attestation: {
-    title: "Attestation",
+    title: "Verify Environment",
     icon: "shield",
     href: "/cloud/verification/cloud-api/model-attestations",
-    text: "The SDK checks the Gateway and model reports against hardware evidence. It can also compare both deployments with a signed catalog before trusting their keys.",
+    text: "Before sending the contract, the SDK checks the hardware evidence in the Gateway and model reports. It obtains verified keys for encryption and signature checks.",
+    https: "The SDK checks the Gateway and model reports and obtains verified signing keys. The Gateway can still read the chat when E2EE is off.",
   },
   inference: {
-    title: "Inference",
+    title: "Run Inference",
     icon: "route",
     href: "/cloud/guides/e2ee-chat-completions",
-    text: "Your app encrypts the prompt with the verified model key. The Gateway routes the ciphertext. The proxy decrypts it inside the model node and encrypts the reply for your app.",
+    text: "Your app encrypts the contract for the Model TEE. The inference proxy decrypts it for the engine and encrypts the summary for your app.",
     https:
       "The Gateway decrypts the HTTPS request inside its TEE and forwards the prompt over a separate secure connection. All three environments can read the chat.",
   },
   response: {
-    title: "Response",
+    title: "Verify Response",
     icon: "sign",
     href: "/cloud/verification/cloud-api/response-signatures",
-    text: "The SDK uses the response ID to fetch a signature. It checks the exact request and reply bytes against a verified key and identifies the signer as the Gateway or the model service.",
+    text: "Your app can use the response ID to fetch a signature. The SDK checks it against the local receipt and identifies the signer as the Gateway or the model service.",
   },
 }
 
@@ -35,15 +36,10 @@ const nodes = {
     icon: "cpu",
     text: "The SDK checks CPU evidence from Intel TDX or AMD SEV-SNP and verifies NVIDIA GPU evidence when present. To reject models without GPU evidence, require it in your policy. These checks do not send your chat to hardware vendors.",
   },
-  golden: {
-    title: "Golden Measurements",
-    icon: "catalog",
-    text: "This optional check compares both deployments with a signed catalog. A mismatch stops the request before your prompt leaves the app.",
-  },
   reports: {
     title: "Attestation reports",
     icon: "report",
-    text: "The Gateway returns its own report and relays reports from candidate model nodes. Your app can verify each one locally.",
+    text: "The Gateway returns its own report and relays reports from candidate model instances. Your app can verify each one locally.",
   },
   modelReport: {
     title: "Model report",
@@ -59,8 +55,7 @@ const nodes = {
     title: "Verified keys",
     icon: "shield",
     text: "The SDK uses a verified model key for encryption and keeps the signing keys to check the reply.",
-    https:
-      "The SDK can still use a verified model key for routing. It keeps the signing keys to check the reply.",
+    https: "The SDK keeps the verified signing keys to check the reply.",
   },
   client: {
     title: "Inference SDK",
@@ -83,18 +78,14 @@ const nodes = {
   },
   routing: {
     title: "Model routing",
-    text: "The Gateway uses the model ID and the selected model key to route this request to a matching replica.",
-  },
-  replicas: {
-    title: "Other replicas",
     icon: "stack",
-    text: "Several nodes can serve the same model. The dotted line shows the other candidates. In this example, only the selected node receives the chat.",
+    text: "Several instances, or replicas, can serve the same model. The Gateway sends this request to one replica matching the model ID and key. The other replicas don't receive it.",
   },
   proxy: {
     title: "Inference proxy",
-    text: "The proxy decrypts the prompt inside the model node, passes it to the inference engine and encrypts the reply before it leaves the node.",
+    text: "Inside the Model TEE, the proxy decrypts the contract for the inference engine. It encrypts the summary before sending it back to the Gateway.",
     https:
-      "Inside the model node, the proxy hands the prompt to the inference engine and returns its reply through the Gateway.",
+      "Inside the Model TEE, the proxy hands the prompt to the inference engine and returns its reply through the Gateway.",
   },
   engine: {
     title: "Inference engine",
@@ -103,7 +94,7 @@ const nodes = {
   },
   returned: {
     title: "Model reply",
-    text: "The model proxy encrypts the result for your app. The Gateway forwards that encrypted reply and can still see usage metadata.",
+    text: "The inference proxy encrypts the summary for your app. The Gateway forwards that encrypted reply and can still see usage metadata.",
     https:
       "The model service returns its reply to the Gateway. The Gateway forwards the reply to your app over HTTPS.",
   },
@@ -131,7 +122,6 @@ const nodes = {
 }
 
 const stages = ["attestation", "inference", "response"]
-const example = "“Term: 1 year”"
 
 const Icon = ({ name }) => (
   <svg className="icon" aria-hidden="true">
@@ -155,8 +145,7 @@ function diagramLink(path, encrypted) {
 }
 
 export const InferenceDiagram = () => {
-  const [pinned, setPinned] = useState("overview")
-  const [preview, setPreview] = useState(null)
+  const [path, setPath] = useState("overview")
   const [selected, setSelected] = useState(null)
   const [hover, setHover] = useState(null)
   const [encrypted, setEncrypted] = useState(true)
@@ -165,9 +154,15 @@ export const InferenceDiagram = () => {
   const page = useRef(null)
   const expandButton = useRef(null)
   const selectedButton = useRef(null)
-  const path = preview || pinned
-  const current = preview ? null : selected || hover
+  const current = selected || hover
   const detail = current ? nodes[current] : paths[path]
+  const showEvidence = path === "attestation"
+  const showReceipt = path === "response"
+  const showReply =
+    ["reply", "returned"].includes(current) ||
+    (showReceipt && !["send", "routing"].includes(current))
+  const example = showReply ? "“One year.”" : "“How long is the contract?”"
+  const ciphertext = showReply ? "Encrypted reply" : "Encrypted prompt"
 
   useEffect(() => {
     if (expanded) dialog.current.showModal()
@@ -186,19 +181,18 @@ export const InferenceDiagram = () => {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
     const focus = query.get("focus")
-    if (stages.includes(focus)) setPinned(focus)
+    if (stages.includes(focus)) setPath(focus)
     setEncrypted(query.get("e2ee") !== "off")
   }, [])
 
   function setView(nextPath, secure) {
-    setPinned(nextPath)
+    setPath(nextPath)
     setEncrypted(secure)
     window.history.replaceState(window.history.state, "", diagramLink(nextPath, secure))
   }
 
   function highlight(stage) {
-    setView(pinned === stage ? "overview" : stage, encrypted)
-    setPreview(null)
+    setView(path === stage ? "overview" : stage, encrypted)
     setSelected(null)
     setHover(null)
   }
@@ -217,7 +211,7 @@ export const InferenceDiagram = () => {
   }
 
   const links = {
-    trust: link("proof", ["attestation"], ["hardware", "golden", "verify"]),
+    trust: link("proof", ["attestation"], ["hardware", "verify"]),
     reports: link("proof", ["attestation"], ["reports", "verify", "gateway"]),
     modelReport: link("proof", ["attestation"], ["modelReport", "gateway", "proxy", "engine"]),
     send: link("request", ["inference"], ["client", "gateway", "send"]),
@@ -225,7 +219,6 @@ export const InferenceDiagram = () => {
     routing: link("request", ["inference"], ["gateway", "proxy", "routing"]),
     returned: link("reply", ["inference", "response"], ["gateway", "proxy", "returned"]),
     signature: link("signature", ["response"], ["gateway", "signature", "check"]),
-    replicas: link("inactive", ["inference"], ["gateway", "replicas"]),
   }
 
   function node(id, classes, visibleIn = stages) {
@@ -253,8 +246,7 @@ export const InferenceDiagram = () => {
     setSelected(null)
   }
 
-  const showDetail = selected && !preview
-  const inferenceClass = muted(["inference"]) ? " muted" : ""
+  const inferenceClass = showEvidence ? " muted" : ""
 
   const diagram = (
     <div className="inference-container not-prose">
@@ -291,17 +283,12 @@ export const InferenceDiagram = () => {
         )}
 
         <div className="toolbar">
-          <div className="modes" role="group" aria-label="Highlight a path">
+          <div className="modes" role="group" aria-label="Inference steps">
             {stages.map((stage) => (
               <button
                 type="button"
                 key={stage}
-                aria-pressed={stage === pinned}
-                className={stage === preview ? "preview" : ""}
-                onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") setPreview(stage)
-                }}
-                onPointerLeave={() => setPreview(null)}
+                aria-pressed={stage === path}
                 onClick={() => highlight(stage)}
               >
                 {paths[stage].title}
@@ -317,7 +304,7 @@ export const InferenceDiagram = () => {
                 role="switch"
                 aria-label="End-to-end encryption"
                 checked={encrypted}
-                onChange={(event) => setView(pinned, event.target.checked)}
+                onChange={(event) => setView(path, event.target.checked)}
               />
               <span className="track" aria-hidden="true" />
             </label>
@@ -337,62 +324,63 @@ export const InferenceDiagram = () => {
         </div>
 
         <section className="diagram" data-mode={path} aria-label="A verified chat with a NEAR AI model">
-          <Routes links={links} />
+          <Routes links={links} showEvidence={showEvidence} showReceipt={showReceipt} />
 
-          <button {...node("hardware", "trust hardware row", ["attestation"])}>
-            <Icon name="cpu" />
-            <span>
-              <b>Hardware verification</b>
-              <small>Intel · AMD · NVIDIA</small>
-            </span>
-          </button>
-          <button {...node("golden", "trust golden row", ["attestation"])}>
-            <Icon name="catalog" />
-            <span>
-              <b>Golden Measurements</b>
-              <small>Signed catalog · optional</small>
-            </span>
-          </button>
-          <button {...node("reports", "tag reports", ["attestation"])}>
-            <span className="deskOnly">Attestation reports</span>
-            <span className="mobileOnly">Reports</span>
-          </button>
-          <button {...node("modelReport", "tag fromModel", ["attestation"])}>Model report</button>
+          {showEvidence && (
+            <>
+              <button {...node("hardware", "trust row")}>
+                <Icon name="cpu" />
+                <span>
+                  <b>Hardware evidence</b>
+                  <small>Intel · AMD · NVIDIA</small>
+                </span>
+              </button>
+              <button {...node("reports", "tag reports")}>
+                <span className="deskOnly">Attestation reports</span>
+                <span className="mobileOnly">Reports</span>
+              </button>
+              <button {...node("modelReport", "tag fromModel")}>Model report</button>
+            </>
+          )}
 
           <section className="scope device">
             <h2 className="line">
               <Icon name="app" />
               Your app
             </h2>
-            <button {...node("verify", "node verify", ["attestation", "response"])}>
-              <Icon name="shield" />
-              <span>Verify deployment</span>
+            {showEvidence && (
+              <>
+                <button {...node("verify", "node verify")}>
+                  <Icon name="shield" />
+                  <span>Verify deployment</span>
+                </button>
+                <button {...node("keys", "flow keys")}>
+                  <Icon name="down" />
+                  <span className="deskOnly">Verified keys</span>
+                  <span className="mobileOnly">Keys</span>
+                </button>
+              </>
+            )}
+            <button {...node("client", "entity")}>
+              <Illustration name="laptop" />
+              <span>Inference SDK</span>
             </button>
-            <button {...node("keys", "flow keys")}>
-              <Icon name="down" />
-              <span className="deskOnly">Verified keys</span>
-              <span className="mobileOnly">Keys</span>
-            </button>
-            <div className="client">
-              <h2 className={muted(["inference", "response"]) ? "line muted" : "line"}>Inference SDK</h2>
-              <button {...node("client", "entity", ["inference", "response"])} aria-label="Inference SDK">
-                <Illustration name="laptop" />
-                <span className="deskOnly">{encrypted ? "Encrypt & decrypt" : "Send & receive"}</span>
-                <span className="mobileOnly">Inference SDK</span>
-              </button>
-              <div className={"sample" + inferenceClass}>
-                <Icon name="eye" />
-                {example}
-              </div>
+            <div className={"sample" + inferenceClass}>
+              <Icon name="eye" />
+              <span>{example}</span>
             </div>
-            <button {...node("receipt", "flow receipt", ["inference", "response"])}>
-              <Icon name="down" />
-              Receipt
-            </button>
-            <button {...node("check", "node check", ["response"])}>
-              <Icon name="sign" />
-              <span>Verify response</span>
-            </button>
+            {showReceipt && (
+              <>
+                <button {...node("receipt", "flow receipt")}>
+                  <Icon name="down" />
+                  Receipt
+                </button>
+                <button {...node("check", "node check")}>
+                  <Icon name="sign" />
+                  <span>Check signer</span>
+                </button>
+              </>
+            )}
           </section>
 
           <div className="trip inbound">
@@ -414,11 +402,11 @@ export const InferenceDiagram = () => {
             </button>
             <div className={"sample" + inferenceClass}>
               <Icon name={encrypted ? "lock" : "eye"} />
-              <span>{encrypted ? "Encrypted prompt" : example}</span>
+              <span>{encrypted ? ciphertext : example}</span>
             </div>
           </section>
           <div className="trip outbound">
-            <button {...node("routing", "request", ["inference"])}>
+            <button {...node("routing", "request", ["inference"])} aria-label="Model routing">
               <span className="deskOnly">Model routing</span>
               <span className="mobileOnly">Route</span>
             </button>
@@ -433,7 +421,7 @@ export const InferenceDiagram = () => {
           <section className="scope model">
             <h2 className="line">
               <Icon name="shield" />
-              Model node TEE
+              Model TEE
             </h2>
             <div className="internals">
               <button {...node("proxy", "entity")}>
@@ -451,20 +439,15 @@ export const InferenceDiagram = () => {
             </div>
             <div className={"sample" + inferenceClass}>
               <Icon name="eye" />
-              {example}
+              <span>{example}</span>
             </div>
           </section>
-          <button {...node("signature", "tag signed", ["response"])}>
-            <span className="deskOnly">Signature by ID</span>
-            <span className="mobileOnly">Signature</span>
-          </button>
-          <button {...node("replicas", "replicas row", ["inference"])}>
-            <Icon name="stack" />
-            <span>
-              <b>Other replicas</b>
-              <small>Same model · not selected</small>
-            </span>
-          </button>
+          {showReceipt && (
+            <button {...node("signature", "tag signed")}>
+              <span className="deskOnly">Signature by ID</span>
+              <span className="mobileOnly">Signature</span>
+            </button>
+          )}
         </section>
 
         <aside className="info" aria-label="Diagram details">
@@ -475,7 +458,7 @@ export const InferenceDiagram = () => {
           <p id="inference-explanation" aria-live="polite">
             {!encrypted && detail.https ? detail.https : detail.text}
           </p>
-          {showDetail ? (
+          {selected ? (
             <button type="button" className="clear" aria-label="Clear selection" onClick={clearSelection}>
               <Icon name="close" />
             </button>
