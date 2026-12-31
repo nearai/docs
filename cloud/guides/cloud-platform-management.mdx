@@ -173,7 +173,6 @@ curl -X PATCH https://cloud-platform.near.ai/v1/organizations/$ORG_ID/settings \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "fallback_enabled": true,
     "allowed_models": ["MODEL_NAME"],
     "long_context_disabled_models": []
   }'
@@ -181,7 +180,6 @@ curl -X PATCH https://cloud-platform.near.ai/v1/organizations/$ORG_ID/settings \
 
 | Field | Effect |
 | --- | --- |
-| `fallback_enabled` | Whether requests may use providers configured as fallbacks. |
 | `allowed_models` | The only models the organization's API keys may use. `null` allows every model. An empty list is rejected. |
 | `long_context_disabled_models` | Models whose long-context tier is turned off. `null` or an empty list turns it on for every model. |
 
