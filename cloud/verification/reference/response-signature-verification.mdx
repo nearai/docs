@@ -3,7 +3,7 @@ title: "Response Signature Verification"
 description: "Verify a response signature over exact request and response bytes."
 ---
 
-Use these helpers after you have fetched a response signature and verified the applicable preflight attestation. They check the exact-byte hashes, response signature, and signer match against that verified evidence.
+These helpers verify Ed25519 and ECDSA receipts against the evidence you verified before inference. For ML-DSA, use the SDK functions for [Gateway receipts](/cloud/verification/cloud-api/response-signatures#verifying-a-receipt-separately) or [encrypted model receipts](/cloud/verification/cloud-api/response-signatures#encrypted-model-receipts).
 
 Pass the signature JSON, the exact request and response bytes, the expected signed text for the endpoint, and the signer from the already verified preflight report:
 

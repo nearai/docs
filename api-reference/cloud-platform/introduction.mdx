@@ -21,7 +21,6 @@ Send `Authorization: Bearer <credential>` with every request that needs one.
 | --- | --- | --- |
 | **Session access token** | none | Almost every endpoint. Get one by signing in, or by refreshing with a refresh token. |
 | **Refresh token** | `rt_` | Getting a new access token, and signing out. |
-| **Reporting token** | `rpt-` | Read-only usage reporting. |
 | **API key** | `sk-` | Looking up the cost of individual requests with `POST /v1/billing/costs`. |
 
 Tokens issued by another NEAR AI service are not accepted here. Each endpoint page lists which credentials it accepts under **Authorizations**.

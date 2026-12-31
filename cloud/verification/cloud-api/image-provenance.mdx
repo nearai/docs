@@ -43,7 +43,9 @@ For a manual implementation:
 
 ## Images deployed by Compose Manager
 
-The SDK authenticates supplied Compose Manager evidence as part of model attestation. That establishes the recorded actions; fetching deployment files and checking their image provenance is a separate, optional step.
+When the SDK verifies Compose Manager evidence supplied with a model report, it authenticates the manager's action log. Starting with v0.6.0, the SDK also compares boot measurements for Intel TDX models. The model and manager must agree on MRTD, RTMR0–2, `app-id`, `mr-kms`, and `os-image-hash`.
+
+The log records deployment requests. To check the images in a request, fetch the deployment file and verify its image provenance.
 
 The Compose Manager provenance helper:
 

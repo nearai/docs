@@ -32,12 +32,17 @@ For a NEAR-operated report requested with `include_tls_fingerprint=true`, the ve
 | --- | --- |
 | `ecdsa` | An Ethereum-style address derived from the signing key. |
 | `ed25519` | Ed25519 public-key bytes encoded as hexadecimal. |
+| `ml-dsa-65`, `ml-dsa-87` | Lowercase hexadecimal SHA-512 digest of the decoded `signing_public_key`. |
 
 Always compare both `signing_address` and `signing_algo`. Do not compare identities across algorithms.
 
 ## Read NEAR report data
 
-For NEAR-operated reports, quote report data is 64 bytes. The final 32 bytes are the client nonce. For default/KMS model and gateway reports, the first 32 bytes bind the signing identity:
+NEAR reports use 64 bytes of report data. Select the layout from the algorithm and key mode you requested.
+
+**ML-DSA** uses the entire field for a SHA-512 digest that includes the client nonce. For a Gateway report, check the [Gateway key and optional TLS binding](/cloud/verification/cloud-api/response-signatures#verifying-a-receipt-separately). For a model report, check [both model keys](#ephemeral-model-reports).
+
+**Ed25519 and ECDSA** put the client nonce in the final 32 bytes. In Gateway and default-mode model reports, the first 32 bytes bind the signing identity.
 
 - Without TLS binding, they are the decoded signing identity, zero-padded on the right to 32 bytes. Decode `signing_address` from hex after removing any `0x` prefix. An ECDSA address occupies 20 bytes; an Ed25519 public key occupies all 32 bytes.
 - With TLS binding, they are `SHA-256(decoded signing identity || decoded tls_cert_fingerprint)`, where the fingerprint is the raw 32-byte SHA-256 of the certificate's SPKI, not its hex text. Compare the quote-bound fingerprint with the peer certificate observed on the same TLS connection.
@@ -46,8 +51,18 @@ This layout applies only to NEAR-operated dstack reports; other providers have t
 
 ### Ephemeral model reports
 
-For `key_mode=ephemeral`, select the contract from the requested algorithm and
-canonical model, not response metadata. The 64-byte layout is:
+For `key_mode=ephemeral`, use the requested algorithm, the exact canonical model ID and your original nonce. The model ID length is its UTF-8 byte count encoded as a four-byte big-endian integer. Hash decoded key and nonce bytes.
+
+**ML-DSA-65 and ML-DSA-87** bind the X-Wing encryption key and the ML-DSA signing key from the same report. Use `ml-dsa-65` or `ml-dsa-87` for `algorithm`. Through the Gateway, the model TLS binding is a single zero byte.
+
+```text
+domain = UTF8("nearai-ephemeral-xwing-" || algorithm || "-model-key-v1") || 0x00
+report_data = SHA512(domain || encryption_public_key || signing_public_key
+                     || model_utf8_length_u32be || model_utf8
+                     || 0x00 || client_nonce_32)
+```
+
+**Ed25519 and ECDSA** bind one public key and append the nonce to the digest.
 
 ```text
 domain = UTF8("nearai-ephemeral-ed25519-model-key-v1") || 0x00
@@ -59,20 +74,15 @@ tls_binding = 0x00 | 0x01 || tls_spki_sha256_32
 ```
 
 Use 32 raw Ed25519 key bytes or 64 raw secp256k1 `X || Y` bytes without the
-SEC1 prefix. Model length counts UTF-8 bytes, encoded as four big-endian bytes;
-the model ID is exact and must not be normalized. All hashes consume decoded
-bytes, not hexadecimal text. Validate the ECDSA key and its derived receipt
+SEC1 prefix. Validate the ECDSA key and its derived receipt
 address too. A requested TLS fingerprint must be present and match; gateway
 model discovery uses no model TLS binding.
 
-Use the SDK's explicit ephemeral verification option for these reports. The
-manual helpers below implement only the default/KMS contract and must not be
-used to verify ephemeral evidence. Never retry verification with that default
-contract after an ephemeral binding mismatch.
+For Ed25519 and ECDSA, select ephemeral mode explicitly. With ML-DSA and E2EE v4, the SDK selects it automatically. Reject a binding mismatch without trying the default layout.
 
 ## Check the configuration measurement
 
-`info.tcb_info.app_compose` is the measured configuration. Hash its exact UTF-8 bytes without parsing or reserializing it. The verified quote's MRCONFIGID is 48 bytes: `01`, then that SHA-256 hash, then 15 zero bytes.
+`info.tcb_info.app_compose` is the measured configuration. Hash its exact UTF-8 bytes without parsing or reserializing it. For a standalone TDX quote, check that the 48-byte MRCONFIGID starts with `01` followed by the SHA-256 hash. If the boot log includes a `compose-hash` event, its payload must match the same hash.
 
 ```bash
 jq -j '.info.tcb_info.app_compose' report.json | sha256sum
@@ -82,13 +92,17 @@ Use `jq -j`: `jq -r` appends a newline and produces a different hash. For a gate
 
 ## Replay the RTMR3 event log
 
-`event_log` is a list of events. The gateway returns it as a JSON string; decode it first. Replay only the events whose `imr` is `3`, in order:
+Decode `event_log` if it is a JSON string. Each entry must include a `digest` string, which may be empty. Both `event_payload` and `digest` accept an optional `0x` or `0X` prefix.
 
-1. Compute each event's digest as `SHA-384(event_type as 4 little-endian bytes || ":" || event as UTF-8 || ":" || hex-decoded event_payload)`.
-2. If the event carries a non-empty `digest`, require it to equal the computed digest. Some reports return an empty `digest`; use the computed one.
-3. Start from 48 zero bytes and extend once per event: `RTMR3 = SHA-384(RTMR3 || digest)`.
+Start with 48 zero bytes and replay every entry with `imr` equal to `3`, in order.
 
-Require the result to equal RTMR3 in the verified quote. Recomputing each digest also authenticates the event payloads, such as `app-id` and `compose-hash`.
+1. Require the dstack runtime event type `0x08000001`. Reject event names containing `:`, the field separator.
+2. Compute `SHA-384(event_type as 4 little-endian bytes || ":" || event as UTF-8 || ":" || hex-decoded event_payload)`. If `digest` is nonempty, check it against this value.
+3. Extend the register with the computed digest using `RTMR3 = SHA-384(RTMR3 || digest)`.
+
+The first `system-ready` event marks the end of boot. Require this marker. Read `app-id`, `instance-id`, `mr-kms`, `os-image-hash`, and `compose-hash` only before it. Reject repeated boot fields, even if the values agree.
+
+Continue replaying events after `system-ready` without changing the boot measurements. Compare the final RTMR3 with the verified quote.
 
 ## Verify GPU evidence when present
 
@@ -112,7 +126,7 @@ NRAS returns a JSON array whose first entry is `["JWT", "<token>"]`. The SDK ver
 
 ## Check a report in code
 
-Use these helpers for `gateway_attestation` and standalone Intel TDX model reports. If a model report contains `dstack_attestation`, even an empty value, stop and use the SDK. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
+These helpers cover Ed25519 and ECDSA Gateway reports and default-mode standalone Intel TDX model reports. For ML-DSA or ephemeral model keys, use the [SDK verification flow](/cloud/guides/post-quantum-cryptography#attestation-and-key-selection). If a model report contains `dstack_attestation`, even an empty value, stop and use the SDK. Pass `peer_spki_sha256` only when you observed the peer certificate on the same TLS connection that returned the report. GPU evidence is checked separately, as described above.
 
 <Tabs>
 <Tab title="Python">
@@ -121,6 +135,7 @@ Use these helpers for `gateway_attestation` and standalone Intel TDX model repor
 import hashlib
 import json
 import struct
+from binascii import unhexlify
 
 import dcap_qvl
 
@@ -137,19 +152,47 @@ def _signing_identity(report):
     return identity
 
 
-def replay_rtmr3(event_log):
+BOOT_FIELDS = {"app-id", "instance-id", "mr-kms", "os-image-hash", "compose-hash"}
+
+
+def _hex_bytes(value):
+    if value.startswith(("0x", "0X")):
+        value = value[2:]
+    return unhexlify(value)
+
+
+def replay_rtmr3(event_log, compose_hash):
     rtmr3 = bytes(48)
+    boot = {}
+    ready = False
     for event in _json(event_log):
-        if event.get("imr") != 3:
+        if not isinstance(event.get("digest"), str):
+            raise ValueError("event digest must be a string")
+        if event["imr"] != 3:
             continue
+        name = event["event"]
+        if event["event_type"] != 0x08000001 or ":" in name:
+            raise ValueError("invalid dstack runtime event")
+        payload = _hex_bytes(event.get("event_payload", ""))
         digest = hashlib.sha384(
             struct.pack("<I", event["event_type"]) + b":"
-            + event["event"].encode("utf-8") + b":"
-            + bytes.fromhex(event.get("event_payload") or "")
+            + name.encode("utf-8") + b":" + payload
         ).digest()
-        if event.get("digest") and bytes.fromhex(event["digest"]) != digest:
-            raise ValueError(f"digest mismatch for event {event['event']}")
+        if event["digest"] and _hex_bytes(event["digest"]) != digest:
+            raise ValueError(f"digest mismatch for event {name}")
         rtmr3 = hashlib.sha384(rtmr3 + digest).digest()
+
+        if name == "system-ready":
+            ready = True
+        if not ready and name in BOOT_FIELDS:
+            if name in boot:
+                raise ValueError(f"duplicate boot measurement: {name}")
+            boot[name] = payload
+
+    if not ready:
+        raise ValueError("missing system-ready event")
+    if "compose-hash" in boot and boot["compose-hash"] != compose_hash:
+        raise ValueError("compose-hash does not match app_compose")
     return rtmr3
 
 
@@ -185,10 +228,11 @@ async def check_near_report(report, nonce_hex, accepted_tcb_statuses, peer_spki_
 
     app_compose = _json(report["info"]["tcb_info"])["app_compose"]
     compose_hash = hashlib.sha256(app_compose.encode("utf-8")).digest()
-    if bytes.fromhex(quote["mr_config_id"]) != b"\x01" + compose_hash + bytes(15):
+    config = bytes.fromhex(quote["mr_config_id"])
+    if len(config) != 48 or config[:33] != b"\x01" + compose_hash:
         raise ValueError("MRCONFIGID does not match app_compose")
 
-    if replay_rtmr3(report["event_log"]) != bytes.fromhex(quote["rt_mr3"]):
+    if replay_rtmr3(report["event_log"], compose_hash) != bytes.fromhex(quote["rt_mr3"]):
         raise ValueError("event log does not match RTMR3")
     return verified.status
 ```
@@ -240,7 +284,11 @@ asyncio.run(main())
 import { createHash } from 'node:crypto';
 import { getCollateralAndVerify } from '@phala/dcap-qvl';
 
-const hexBytes = (value) => Buffer.from(value.replace(/^0x/i, ''), 'hex');
+const hexBytes = (value) => {
+  const hex = value.replace(/^0x/i, '');
+  if (hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error('invalid hex');
+  return Buffer.from(hex, 'hex');
+};
 const parse = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 const hash = (algorithm, ...parts) => {
   const h = createHash(algorithm);
@@ -248,18 +296,37 @@ const hash = (algorithm, ...parts) => {
   return h.digest();
 };
 
-export function replayRtmr3(eventLog) {
+const bootFields = new Set(['app-id', 'instance-id', 'mr-kms', 'os-image-hash', 'compose-hash']);
+
+export function replayRtmr3(eventLog, composeHash) {
   let rtmr3 = Buffer.alloc(48);
+  const boot = new Map();
+  let ready = false;
   for (const event of parse(eventLog)) {
+    if (typeof event.digest !== 'string') throw new Error('event digest must be a string');
     if (event.imr !== 3) continue;
+    const name = event.event;
+    if (event.event_type !== 0x08000001 || name.includes(':')) {
+      throw new Error('invalid dstack runtime event');
+    }
     const eventType = Buffer.alloc(4);
     eventType.writeUInt32LE(event.event_type);
-    const digest = hash('sha384', eventType, ':', Buffer.from(event.event, 'utf8'), ':',
-      hexBytes(event.event_payload ?? ''));
+    const payload = hexBytes(event.event_payload ?? '');
+    const digest = hash('sha384', eventType, ':', name, ':', payload);
     if (event.digest && !hexBytes(event.digest).equals(digest)) {
-      throw new Error(`digest mismatch for event ${event.event}`);
+      throw new Error(`digest mismatch for event ${name}`);
     }
     rtmr3 = hash('sha384', rtmr3, digest);
+
+    if (name === 'system-ready') ready = true;
+    if (!ready && bootFields.has(name)) {
+      if (boot.has(name)) throw new Error(`duplicate boot measurement: ${name}`);
+      boot.set(name, payload);
+    }
+  }
+  if (!ready) throw new Error('missing system-ready event');
+  if (boot.has('compose-hash') && !boot.get('compose-hash').equals(composeHash)) {
+    throw new Error('compose-hash does not match app_compose');
   }
   return rtmr3;
 }
@@ -303,12 +370,13 @@ export async function checkNearReport(report, nonceHex, acceptedTcbStatuses, pee
   }
 
   const appCompose = parse(report.info.tcb_info).app_compose;
-  const expectedConfig = Buffer.concat([Buffer.from([1]), hash('sha256', Buffer.from(appCompose, 'utf8')), Buffer.alloc(15)]);
-  if (!Buffer.from(quote.mrConfigId).equals(expectedConfig)) {
+  const composeHash = hash('sha256', appCompose);
+  const config = Buffer.from(quote.mrConfigId);
+  if (config.length !== 48 || config[0] !== 1 || !config.subarray(1, 33).equals(composeHash)) {
     throw new Error('MRCONFIGID does not match app_compose');
   }
 
-  if (!replayRtmr3(report.event_log).equals(Buffer.from(quote.rtMr3))) {
+  if (!replayRtmr3(report.event_log, composeHash).equals(Buffer.from(quote.rtMr3))) {
     throw new Error('event log does not match RTMR3');
   }
   return verified.status;
