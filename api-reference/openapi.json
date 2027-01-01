@@ -184,7 +184,7 @@
           "Attestation"
         ],
         "summary": "Which attested backup-provider trust inputs are live",
-        "description": "Public endpoint, a deliberate and documented exception like\n`/v1/attestation/ita-token` (see `build_public_attestation_routes` in\n`routes/attestation.rs`). The body is an object keyed by provider name\n(`tinfoil`, `chutes`). Each section lists the provider's compiled pins and\nany runtime trust it accepts (Tinfoil: the admin switches and admin-added\nmodel pins with their Sigstore provenance; Chutes: `runtime` is `null`,\ncompiled-only). It carries no customer data, and raw Sigstore bundles are\nnever included. Admin pins are verified here, so `verified` reflects what\nthe bundle proves today. The response is rendered once per set of provider\ntrust versions and served from memory until one changes.",
+        "description": "Returns the attestation pins the gateway trusts for its attested backup\nproviders. No API key is needed. The body is an object keyed by provider\nname (`tinfoil`, `chutes`). Each section lists the provider's compiled pins\nand any runtime pins with their Sigstore provenance; `verified` shows what\nthe provenance proves today. Raw Sigstore bundles are not included.",
         "operationId": "get_attested_pins",
         "responses": {
           "200": {
@@ -2734,14 +2734,14 @@
               "string",
               "null"
             ],
-            "description": "OpenRouter-dialect spelling of the same field. Accepted on input and\nfolded into `reasoning_content` at conversion (see\n[`Message::prior_reasoning`]); a sibling field rather than a serde\nalias so a message carrying both spellings — which our own responses\nmay emit — stays valid instead of failing as a duplicate field. Never\nemitted."
+            "description": "OpenRouter spelling of `reasoning_content`. Accepted on input and treated\nas the same field. Never returned."
           },
           "reasoning_content": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Reasoning the model produced on a *previous* assistant turn, echoed\nback by the client. Thinking models continue their own chain of\nthought across tool calls only when this reaches the engine; without\nthe field serde silently dropped it, so the model re-reasoned from\nscratch after every tool result. Forwarded verbatim to self-hosted and\nattested OpenAI-compatible engines; stripped for strict external\nupstreams (see `inference_providers::strip_reasoning_content`)."
+            "description": "Reasoning the model produced on a *previous* assistant turn, sent back by\nthe client. Thinking models continue their chain of thought across tool\ncalls only when it is included. Not forwarded to third-party providers\nthat reject it."
           },
           "role": {
             "type": "string"
@@ -2806,7 +2806,7 @@
             ],
             "properties": {
               "cache_control": {
-                "description": "Anthropic prompt-caching breakpoint (`{\"type\":\"ephemeral\"}`), forwarded\nverbatim (#666). Without this field serde drops the breakpoint at\ndeserialization, so it never survives the re-serialize in\n`From<Message> for ChatMessage` to reach the Anthropic converter.\nStripped before any non-Anthropic upstream sees it (see\n`inference_providers::strip_cache_control`). Omitted on the wire when\nabsent so the common (uncached) request is byte-identical to before."
+                "description": "Anthropic prompt-caching breakpoint (`{\"type\":\"ephemeral\"}`), forwarded\nunchanged to Anthropic models and ignored for other providers."
               },
               "text": {
                 "type": "string"
@@ -3292,13 +3292,6 @@
             ],
             "description": "Base URL for the model's inference endpoint"
           },
-          "isListed": {
-            "type": [
-              "boolean",
-              "null"
-            ],
-            "description": "Whether the model is listed. An unlisted model is left out of the\npublic model catalogs and only organizations that hold a grant may\nuse it. Set on admin views only; the public catalog endpoints omit it."
-          },
           "isReady": {
             "type": [
               "boolean",
@@ -3331,7 +3324,7 @@
               "string",
               "null"
             ],
-            "description": "OpenRouter `openrouter.slug` override (lowercase `author/slug`). Omitted\nwhen unset. On public `GET /v1/models` this surfaces as the nested\n`openrouter: { slug }` object; the admin view exposes the raw value."
+            "description": "OpenRouter `openrouter.slug` override (lowercase `author/slug`). Omitted\nwhen unset. `GET /v1/models` returns it as the nested\n`openrouter: { slug }` object."
           },
           "ownedBy": {
             "type": "string"

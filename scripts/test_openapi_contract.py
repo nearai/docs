@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -147,6 +148,17 @@ class OpenAPIContractTests(unittest.TestCase):
         docs = (ROOT / "docs.json").read_text()
         for text in ("/v1/admin", "/v1/internal", "check_api_key"):
             self.assertNotIn(text, docs)
+
+    def test_public_docs_show_nothing_admin_only(self):
+        # "admin" is public only as an organization role. Code paths (`a::b`, `x.rs`) are internal too.
+        role = re.compile(r'owners and admins|organization administration|"admin"', re.I)
+        internal = re.compile(r".{0,60}(?:admin|/internal\b|\w::\w|\.rs\b).{0,60}", re.I)
+        for name in ("openapi.json", "cloud-platform-openapi.json"):
+            text = role.sub("", (ROOT / "api-reference" / name).read_text())
+            self.assertEqual(internal.findall(text), [], f"{name}: reword it, or drop the field")
+        for page in ROOT.glob("**/*.mdx"):
+            if "node_modules" not in page.parts:
+                self.assertNotRegex(page.read_text(), r"/v1/(admin|internal)\b", str(page))
 
     def test_published_spec_includes_decisions_operation(self):
         operation = self.spec["paths"]["/v1/systemone"]["post"]
