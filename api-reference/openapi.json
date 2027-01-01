@@ -184,7 +184,7 @@
           "Attestation"
         ],
         "summary": "Which attested backup-provider trust inputs are live",
-        "description": "Returns the attestation pins the gateway trusts for its attested backup\nproviders. No API key is needed. The body is an object keyed by provider\nname (`tinfoil`, `chutes`). Each section lists the provider's compiled pins\nand any runtime pins with their Sigstore provenance; `verified` shows what\nthe provenance proves today. Raw Sigstore bundles are not included.",
+        "description": "No API key is needed. The body is an object keyed by provider name\n(`tinfoil`, `chutes`). Chutes lists the measurement rows it accepts. Tinfoil\nlists whether its router is admitted through its Sigstore release\nattestation (`runtime.router_sigstore`) and that models are accepted by\nregistry project, with no model measurement checked (`models`).",
         "operationId": "get_attested_pins",
         "responses": {
           "200": {
@@ -2734,7 +2734,7 @@
               "string",
               "null"
             ],
-            "description": "OpenRouter spelling of `reasoning_content`. Accepted on input and treated\nas the same field. Never returned."
+            "description": "OpenRouter spelling of `reasoning_content`. Accepted on input and\ntreated as the same field."
           },
           "reasoning_content": {
             "type": [
