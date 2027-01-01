@@ -343,11 +343,9 @@
             "pages": [
               "GET /v1/organizations/{org_id}/usage/balance",
               "GET /v1/organizations/{org_id}/usage/by-model",
-              "GET /v1/organizations/{org_id}/usage/history",
               "GET /v1/organizations/{org_id}/usage/hourly",
               "GET /v1/organizations/{org_id}/usage/metrics",
-              "GET /v1/organizations/{org_id}/usage/timeseries",
-              "GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history"
+              "GET /v1/organizations/{org_id}/usage/timeseries"
             ]
           },
           {
@@ -452,6 +450,14 @@
     }
   },
   "redirects": [
+    {
+      "source": "/cloud-platform-reference/usage/list-an-organizations-usage-history",
+      "destination": "/cloud/guides/cloud-platform-management"
+    },
+    {
+      "source": "/cloud-platform-reference/usage/list-an-api-keys-usage-history",
+      "destination": "/cloud/guides/cloud-platform-management"
+    },
     {
       "source": "/cloud/guides/usage-reporting",
       "destination": "/cloud/guides/cloud-platform-management"

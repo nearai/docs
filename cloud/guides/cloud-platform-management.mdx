@@ -323,14 +323,12 @@ The response also has `organization_id`, `complete_until` and, when more rows fo
 
 Hours appear once they ended at least 2 hours ago. `complete_until` is the exclusive end of the hours the response can include, so you can show "usage up to" that time. Late usage can still adjust an older hour, so totals for recent hours may change slightly. Hourly rows do not include request ids, latency or stop reasons.
 
-### Usage history (deprecated)
+### Usage history (removed)
 
-<Warning>
-These endpoints are deprecated and will be removed on or after December 28, 2026:
+These endpoints were removed on January 1, 2027 (UTC) and return 404:
 
 - `GET /v1/organizations/{org_id}/usage/history`
 - `GET /v1/workspaces/{workspace_id}/api-keys/{api_key_id}/usage/history`
-</Warning>
 
 Use these endpoints instead:
 
