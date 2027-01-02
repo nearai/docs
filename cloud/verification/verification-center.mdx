@@ -36,7 +36,7 @@ For a model link, look at the badge beside the model name. With a reply link, al
 | **Unable to verify** | The page could not retrieve the evidence it needed or match the signer. See [Troubleshooting](#troubleshooting). |
 | **Verification needs attention** | A check failed or the verification link is invalid. Read the error for the affected check. |
 
-The Verification Center checks deployment measurements for consistency. To require particular software releases or build sources in your application, configure a [measurement and provenance policy](/cloud/verification/reference/verification-policy).
+The Verification Center checks deployment measurements for consistency. To restrict which software your application accepts, [apply a deployment policy](/cloud/verification/reference/verification-policy#deployment-verifiers).
 
 ## Hardware verification
 
@@ -49,7 +49,7 @@ When both services were checked, use the **Model Verification** and **Gateway Ve
 | **Status** | `Verified` when the evidence passed verification. |
 | **TCB status** | The Intel trusted computing base status reported for the platform, for example `UpToDate`. |
 | **Signing algorithm** | The algorithm of the key that signs replies from this component, `ED25519` or `ECDSA`. |
-| **Deployment policy** | `Measurements verified` for measurement consistency checks. `Verified` when deployment provenance was also verified. |
+| **Deployment policy** | `Measurements verified` means the measurements match the attestation. `Verified` means the configured deployment checks also passed. |
 
 ### Signing identity
 

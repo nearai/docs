@@ -53,7 +53,7 @@ Several instances can serve the same model. Verify every [model report](/cloud/v
 
 Attestation ties the reported measurements to hardware evidence. Your application decides which software releases those measurements must match.
 
-In JavaScript, `deploymentProvenance` is `not_checked` when you have not supplied a deployment verifier. Configure a [verification policy](/cloud/verification/reference/verification-policy) to require approved measurements. Use [image provenance](/cloud/verification/cloud-api/image-provenance) to check how each required software image was built.
+In JavaScript, `deploymentProvenance` is `not_checked` without a [deployment verifier or policy](/cloud/verification/reference/verification-policy#deployment-verifiers). A value of `verified` covers only the checks you supplied. For example, a policy that checks the OS image can pass without checking who built the model container.
 
 ## Integration and troubleshooting
 

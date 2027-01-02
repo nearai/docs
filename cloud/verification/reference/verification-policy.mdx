@@ -1,6 +1,6 @@
 ---
 title: "Verification Policy"
-description: "Define required evidence, acceptable measurements, provenance requirements, and handling for unavailable verification results."
+description: "Choose which hardware, software, and evidence your application requires before sending a request or accepting a response."
 ---
 
 A verification policy defines the evidence, software releases, hardware, and build sources your application accepts. Apply it before sending inference or using a response.
@@ -14,14 +14,19 @@ Start with [Verify with the SDK](/cloud/verification/verify-with-sdk) for a comp
 | Intel TDX quote and bindings | Verify quote authenticity, nonce and signer bindings, and deployment measurements; reject debug-enabled quotes | Choose accepted TCB statuses. The defaults accept `UpToDate`, `OutOfDate`, and `TDRelaunchAdvised` |
 | GPU evidence in a supported model report | Verify it when present | Require GPU evidence if its absence must reject the model |
 | Deployment measurements | Verify their binding to the quote | Compare them with your approved-deployment allowlist |
-| Image provenance | No image-build policy is enabled automatically | Configure the required repositories, workflows, and revisions using [provenance helpers](/cloud/verification/cloud-api/image-provenance) |
 | Gateway TLS binding | Enabled by default in the Node-specific, Python, Rust, and Go clients; unavailable through browser Fetch | Choose a runtime and transport that can observe the peer certificate when this property is required |
 | Attestation reuse | Reuse successful verification for 60 minutes | Set the cache lifetime to `0` to verify before every request |
 | Response signatures | Inference retains the information needed for verification | Call `verifyResponse` or the language equivalent after receiving the full response, then require an acceptable signature kind |
 
-The JavaScript result `deploymentProvenance: "verified"` means a caller-supplied deployment callback accepted the measured deployment. The callback defines which images and deployment properties it checks. Without a callback, the value is `not_checked`.
+## Deployment verifiers
 
-Configure reusable deployment checks through the SDK's Gateway or model deployment verifier. A model `deploymentPolicy` callback can also apply rules using the requested model name. With a model deployment policy or field-level E2EE enabled, the client requires model evidence before sending Chat. See the [JavaScript verification guide](https://github.com/nearai/inference-sdk/blob/main/js/docs/verification-guide.md) and the other [language guides](/cloud/inference-sdk).
+The SDK authenticates the measured configuration before passing it to your deployment verifier. In JavaScript, set `gatewayVerification.verifiers.deployment` for the Gateway or `modelVerification.verifiers.deployment` for the model. Throw an error to reject a deployment.
+
+Use `deploymentPolicy` for rules that depend on the requested model ID. If you configure both model callbacks, the verifier runs first and both must pass. The client requires model evidence for Chat when you set either model callback or enable field-level encryption.
+
+The result `deploymentProvenance: "verified"` means your checks passed. Without a callback, the result is `not_checked`.
+
+If you require a specific build source, use the image digest from `deployment.appCompose` or the Compose file identified by [verified manager actions](/cloud/verification/cloud-api/model-attestations#compose-manager-evidence). Your verifier must authenticate the signed build record for that digest and check the repository, workflow, and revision against your policy.
 
 ## Require an approved SNP launch measurement
 
@@ -68,7 +73,7 @@ Accept a result when every required check passes against the evidence for that r
 | Quote has TDX debug mode enabled | Reject the evidence. |
 | TLS report or peer SPKI unavailable | Treat endpoint binding as unverified. |
 | Response signature unavailable after a bounded retry | Treat the response as unverified when signatures are required. |
-| Image-provenance record is missing or returns `404` | Treat that digest as unverified when provenance is required. |
+| A required image build record is unavailable | Reject the image if its build source cannot be verified. |
 | A required NEAR model candidate is unavailable, malformed, or fails verification | Treat the model property as unverified. |
 
 ## Load balancing and rotations
